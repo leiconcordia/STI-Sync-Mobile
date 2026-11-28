@@ -4,7 +4,7 @@ enum PayableType {
   eventFee('event_fee', 'Event Fee'),
   membershipDue('membership_due', 'Membership Due'),
   orgFine('org_fine', 'Club Fine'),
-  adminFine('admin_fine', 'SAO Violation Fine'),
+  adminFine('admin_fine', 'SAS Violation Fine'),
   custom('custom', 'Custom Fee');
 
   final String value;
@@ -195,7 +195,7 @@ class PayableModel {
   String get organizerDisplayName =>
       organizationName?.trim().isNotEmpty == true
           ? organizationName!
-          : (isCampusWide ? 'STI College / SAO' : 'Student Organization');
+          : (isCampusWide ? 'STI College / SAS' : 'Student Organization');
 
   factory PayableModel.fromFirestore(Map<String, dynamic> data, String docId) {
     DateTime? parseDate(dynamic value) {

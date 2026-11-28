@@ -53,7 +53,7 @@ class _EventSearchBarState extends ConsumerState<EventSearchBar> {
                 ref.read(eventSearchQueryProvider.notifier).state = val;
               },
               decoration: InputDecoration(
-                hintText: 'Search events, SAO, clubs...',
+                hintText: 'Search activities, SAS, clubs...',
                 hintStyle: AppTextStyles.bodyMedium.copyWith(color: Colors.grey.shade400, fontSize: 13.5),
                 border: InputBorder.none,
                 isDense: true,

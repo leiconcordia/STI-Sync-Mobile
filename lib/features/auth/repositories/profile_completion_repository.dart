@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/constants/firestore_paths.dart';
 import '../../../core/exceptions/app_exception.dart';
 import '../../../services/cloudinary_service.dart';
+import 'password_state_repository.dart';
 
 /// Repository responsible for First-Login Profile Completion.
 ///
@@ -146,12 +147,15 @@ class ProfileCompletionRepository {
         );
         await user.linkWithCredential(credential);
       } else {
-        await user.updatePassword(newPassword);
-        try {
+        await user.reload();
+        if (user.email?.toLowerCase() != cleanEmail) {
           await user.verifyBeforeUpdateEmail(cleanEmail);
-        } catch (e) {
-          debugPrint('Firebase Auth verifyBeforeUpdateEmail note: $e');
+          throw const AppException(
+            code: 'email-verification-pending',
+            message: 'Check your personal email and confirm the email change, then return here and submit again.',
+          );
         }
+        await user.updatePassword(newPassword);
       }
     } on FirebaseAuthException catch (e) {
       if (e.code == 'weak-password') {
@@ -206,10 +210,15 @@ class ProfileCompletionRepository {
         'schoolIdPhotoUrl': schoolIdPhotoUrl,
         'isProfileComplete': true,
         'requiresPasswordChange': false,
+        'tempPass': null,
+        'temporaryPassword': FieldValue.delete(),
+        'customPassword': FieldValue.delete(),
+        'passwordHash': FieldValue.delete(),
         'requiresChangePassword': FieldValue.delete(),
         'defaultPassword': FieldValue.delete(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      await clearTemporaryPasswordState(_firestore, user, targetRef);
     } on FirebaseException catch (e) {
       throw AppException(
         code: e.code,

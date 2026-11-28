@@ -8,6 +8,7 @@ import 'package:sti_sync/features/profile/widgets/profile_info_card.dart';
 import 'package:sti_sync/features/profile/widgets/profile_danger_card.dart';
 import 'package:sti_sync/features/profile/widgets/edit_profile_sheet.dart';
 import 'package:sti_sync/features/organizations/widgets/join_organization_sheet.dart';
+import 'package:sti_sync/features/organizations/widgets/organization_detail_sheet.dart';
 import 'package:sti_sync/features/organizations/models/organization_member_model.dart';
 import 'package:sti_sync/core/utils/date_formatter.dart';
 
@@ -355,8 +356,8 @@ class ProfileScreen extends ConsumerWidget {
                                           const SizedBox(height: 2),
                                           Text(
                                             count > 0
-                                                ? '$count recorded event check-in${count > 1 ? 's' : ''}'
-                                                : 'View event check-ins grouped by semester',
+                                                ? '$count participant activit${count == 1 ? 'y' : 'ies'}'
+                                                : 'View activity status and session attendance',
                                             style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                                           ),
                                         ],
@@ -406,6 +407,10 @@ class _OrgRow extends StatelessWidget {
       badgeBgColor = const Color(0xFFFFF3E0);
       badgeTextColor = Colors.amber.shade900;
       badgeText = 'Pending Approval';
+    } else if (org.isPendingRemoval) {
+      badgeBgColor = Colors.orange.shade50;
+      badgeTextColor = Colors.orange.shade900;
+      badgeText = 'Pending Removal';
     } else if (org.isOfficer) {
       badgeBgColor = AppColors.accentPurple;
       badgeTextColor = Colors.white;
@@ -416,58 +421,67 @@ class _OrgRow extends StatelessWidget {
       badgeText = 'Member';
     }
 
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: org.isOfficer ? AppColors.accentPurple : AppColors.primary,
-            child: Text(
-              org.initials,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  org.organizationName,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryDark,
-                    fontSize: 15,
-                  ),
+    return InkWell(
+      onTap: () {
+        OrganizationDetailSheet.show(
+          context,
+          organizationId: org.organizationId,
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor:
+                  org.isOfficer ? AppColors.accentPurple : AppColors.primary,
+              child: Text(
+                org.initials,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
                 ),
-                if (org.organizationAcronym.isNotEmpty)
-                  Text(
-                    org.organizationAcronym,
-                    style: const TextStyle(color: Colors.grey, fontSize: 13),
-                  ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: badgeBgColor,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              badgeText,
-              style: TextStyle(
-                color: badgeTextColor,
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    org.organizationName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primaryDark,
+                      fontSize: 15,
+                    ),
+                  ),
+                  if (org.organizationAcronym.isNotEmpty)
+                    Text(
+                      org.organizationAcronym,
+                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: badgeBgColor,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                badgeText,
+                style: TextStyle(
+                  color: badgeTextColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -2,29 +2,23 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/firestore_paths.dart';
 import '../../../core/exceptions/app_exception.dart';
 import '../../../services/cloudinary_service.dart';
 import '../models/student_model.dart';
 
-import '../../../services/gemini_ai_verification_service.dart';
-
 /// Handles student self-registration: Auth creation, duplicate checks,
-/// Cloudinary uploads, AI Verification, and the final Firestore write.
+/// Cloudinary uploads, and the final Firestore write.
 class RegistrationRepository {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final CloudinaryService _cloudinary;
-  final GeminiAiVerificationService _aiService;
 
   RegistrationRepository(
     this._auth,
     this._firestore,
-    this._cloudinary, [
-    GeminiAiVerificationService? aiService,
-  ]) : _aiService = aiService ?? GeminiAiVerificationService();
+    this._cloudinary,
+  );
 
   Future<bool> isStudentIdTaken(String studentId, {String? excludeUid}) async {
     final snap = await _firestore
@@ -396,62 +390,27 @@ class RegistrationRepository {
         folder: 'students/school-id',
       );
 
-      // 5. AI Identity & Document Verification
-      onProgress?.call(0.75, 'Running AI Verification…');
-      final registeredName = '${data.firstName} ${data.lastName}'.trim();
-      final aiResult = await _aiService.verifyStudentIdentity(
-        schoolIdFile: schoolIdFile,
-        profilePhotoFile: profilePhotoFile,
-        registeredName: registeredName,
-        registeredStudentId: data.studentId,
-      );
-
-      String finalStatus = 'PENDING';
-      String? rejectionReason;
-      final revisionHistory = <Map<String, dynamic>>[];
-      int revisionCount = 0;
-
-      if (aiResult.decision == AiDecision.autoApprove) {
-        finalStatus = 'ACTIVE'; // AUTO-APPROVED BY AI!
-        rejectionReason = null;
-        revisionCount = 0;
-      } else if (aiResult.decision == AiDecision.autoReject) {
-        // Instead of deleting the account, mark status as RETURNED with the user-friendly guidance
-        // so the student can easily fix and upload the correct photo.
-        finalStatus = 'RETURNED';
-        rejectionReason = aiResult.userFriendlyMessage.isNotEmpty
-            ? aiResult.userFriendlyMessage
-            : aiResult.reason;
-        revisionCount = 1;
-        revisionHistory.add({
-          'revisionNumber': 1,
-          'status': 'RETURNED',
-          'reason': rejectionReason,
-          'reviewedBy': 'AI_VERIFICATION',
-          'timestamp': DateTime.now().toIso8601String(),
-        });
-      } else {
-        // MANUAL_ADMIN_REVIEW
-        finalStatus = 'PENDING';
-        rejectionReason = aiResult.userFriendlyMessage.isNotEmpty
-            ? aiResult.userFriendlyMessage
-            : 'Your registration has been submitted for manual review by SAO staff.';
-        revisionCount = 1;
-        revisionHistory.add({
+      // 5. Submit registration for review
+      onProgress?.call(0.80, 'Submitting registration…');
+      const finalStatus = 'PENDING';
+      const rejectionReason = 'Your registration has been submitted for review by SAO staff.';
+      final revisionHistory = <Map<String, dynamic>>[
+        {
           'revisionNumber': 1,
           'status': 'PENDING',
           'reason': rejectionReason,
-          'reviewedBy': 'AI_VERIFICATION',
+          'reviewedBy': 'SYSTEM',
           'timestamp': DateTime.now().toIso8601String(),
-        });
-      }
+        }
+      ];
+      const revisionCount = 1;
 
       // 6. Write Firestore document
       onProgress?.call(0.9, 'Saving your registration…');
       await _firestore
           .collection(FirestorePaths.students)
           .doc(uid)
-          .set(data.toFirestoreMap(
+          .set({...data.toFirestoreMap(
             uid: uid,
             profilePhotoUrl: profilePhotoUrl,
             schoolIdPhotoUrl: schoolIdPhotoUrl,
@@ -459,7 +418,7 @@ class RegistrationRepository {
             rejectionReasonOverride: rejectionReason,
             revisionCountOverride: revisionCount,
             revisionHistoryOverride: revisionHistory,
-          ));
+          ), 'tempPass': null, 'resetInProgress': false, 'requiresPasswordChange': false, 'isProfileComplete': true});
 
       onProgress?.call(1.0, 'Done!');
       return finalStatus;
@@ -588,98 +547,16 @@ class RegistrationRepository {
 
     final currentRevisionNumber = revisionHistory.length + 1;
 
-    try {
-      File? targetProfileFile = profilePhotoFile;
-      File? targetSchoolIdFile = schoolIdFile;
-
-      // If profile photo wasn't changed, download existing Cloudinary URL for AI comparison
-      if (targetProfileFile == null && profilePhotoUrl.isNotEmpty) {
-        onProgress?.call(0.6, 'Preparing profile photo for AI check…');
-        debugPrint('Downloading existing profile photo from Cloudinary for AI check: $profilePhotoUrl');
-        targetProfileFile = await _fileFromUrl(profilePhotoUrl, 'temp_profile_$uid.jpg');
-      }
-
-      // If school ID photo wasn't changed, download existing Cloudinary URL for AI comparison
-      if (targetSchoolIdFile == null && schoolIdPhotoUrl.isNotEmpty) {
-        onProgress?.call(0.7, 'Preparing school ID photo for AI check…');
-        debugPrint('Downloading existing school ID from Cloudinary for AI check: $schoolIdPhotoUrl');
-        targetSchoolIdFile = await _fileFromUrl(schoolIdPhotoUrl, 'temp_school_id_$uid.jpg');
-      }
-
-      debugPrint('=== RESUBMIT AI REVALIDATION CHECK ===');
-      debugPrint('targetProfileFile: ${targetProfileFile?.path} (exists: ${targetProfileFile?.existsSync()})');
-      debugPrint('targetSchoolIdFile: ${targetSchoolIdFile?.path} (exists: ${targetSchoolIdFile?.existsSync()})');
-
-      if (targetProfileFile != null && targetSchoolIdFile != null) {
-        onProgress?.call(0.78, 'Re-running AI Verification…');
-        final registeredName = '${data.firstName} ${data.lastName}'.trim();
-        debugPrint('Invoking AI verifyStudentIdentity on resubmit for "$registeredName"...');
-        final aiResult = await _aiService.verifyStudentIdentity(
-          schoolIdFile: targetSchoolIdFile,
-          profilePhotoFile: targetProfileFile,
-          registeredName: registeredName,
-          registeredStudentId: data.studentId,
-        );
-
-        debugPrint('Resubmit AI result: decision=${aiResult.decision}, error=${aiResult.errorCode}, reason=${aiResult.reason}');
-
-        if (aiResult.decision == AiDecision.autoApprove) {
-          finalStatus = 'ACTIVE';
-          rejectionReason = null;
-          revisionHistory.add({
-            'revisionNumber': currentRevisionNumber,
-            'status': 'ACTIVE',
-            'reason': 'Official STI ID Card and student identity approved by AI.',
-            'reviewedBy': 'AI_VERIFICATION',
-            'timestamp': DateTime.now().toIso8601String(),
-          });
-        } else if (aiResult.decision == AiDecision.autoReject) {
-          finalStatus = 'RETURNED';
-          rejectionReason = aiResult.userFriendlyMessage.isNotEmpty
-              ? aiResult.userFriendlyMessage
-              : aiResult.reason;
-          revisionHistory.add({
-            'revisionNumber': currentRevisionNumber,
-            'status': 'RETURNED',
-            'reason': rejectionReason,
-            'reviewedBy': 'AI_VERIFICATION',
-            'timestamp': DateTime.now().toIso8601String(),
-          });
-        } else {
-          finalStatus = 'PENDING';
-          rejectionReason = aiResult.userFriendlyMessage.isNotEmpty
-              ? aiResult.userFriendlyMessage
-              : 'Your registration has been submitted for manual review by SAO staff.';
-          revisionHistory.add({
-            'revisionNumber': currentRevisionNumber,
-            'status': 'PENDING',
-            'reason': rejectionReason,
-            'reviewedBy': 'AI_VERIFICATION',
-            'timestamp': DateTime.now().toIso8601String(),
-          });
-        }
-      } else {
-        debugPrint('⚠️ Resubmit: One or both files missing for AI check (profile=$targetProfileFile, id=$targetSchoolIdFile)');
-        revisionHistory.add({
-          'revisionNumber': currentRevisionNumber,
-          'status': 'PENDING',
-          'reason': 'Submitted for manual review by SAO staff.',
-          'reviewedBy': 'SYSTEM',
-          'timestamp': DateTime.now().toIso8601String(),
-        });
-      }
-    } catch (e, stack) {
-      debugPrint('AI Verification exception on resubmit: $e\n$stack');
-      finalStatus = 'PENDING';
-      rejectionReason = 'Your registration has been submitted for manual review by SAO staff.';
-      revisionHistory.add({
-        'revisionNumber': currentRevisionNumber,
-        'status': 'PENDING',
-        'reason': rejectionReason,
-        'reviewedBy': 'SYSTEM',
-        'timestamp': DateTime.now().toIso8601String(),
-      });
-    }
+    // 4. Update status and revision history
+    finalStatus = 'PENDING';
+    rejectionReason = 'Your resubmission has been received and is pending review by SAO staff.';
+    revisionHistory.add({
+      'revisionNumber': currentRevisionNumber,
+      'status': 'PENDING',
+      'reason': rejectionReason,
+      'reviewedBy': 'STUDENT_RESUBMISSION',
+      'timestamp': DateTime.now().toIso8601String(),
+    });
 
     // 5. Update Firestore document
     onProgress?.call(0.9, 'Updating your registration…');
@@ -698,24 +575,5 @@ class RegistrationRepository {
 
     onProgress?.call(1.0, 'Done!');
     return finalStatus;
-  }
-
-  /// Downloads a remote image URL to a local temporary File using application cache directory.
-  Future<File?> _fileFromUrl(String url, String filename) async {
-    try {
-      if (url.isEmpty) return null;
-      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-        final tempDir = await getTemporaryDirectory();
-        final file = File('${tempDir.path}/$filename');
-        await file.writeAsBytes(response.bodyBytes);
-        return file;
-      } else {
-        debugPrint('Failed to download image from $url: HTTP ${response.statusCode}');
-      }
-    } catch (e) {
-      debugPrint('Error in _fileFromUrl for $url: $e');
-    }
-    return null;
   }
 }

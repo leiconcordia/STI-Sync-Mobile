@@ -147,6 +147,17 @@ class ScannerRepository {
               for (final doc in snap.docs) {
                 final data = doc.data() as Map<String, dynamic>? ?? {};
 
+                // Exclude revoked, declined, or unaccepted officer appointments from scanner access
+                final appointmentStatus =
+                    ((data['appointmentStatus'] as String?) ?? '')
+                        .trim()
+                        .toLowerCase();
+                if (data['isActive'] == false ||
+                    appointmentStatus == 'pending_acceptance' ||
+                    appointmentStatus == 'declined') {
+                  continue;
+                }
+
                 // Extract Firestore Document ID
                 officerDocIds.add(doc.id);
 

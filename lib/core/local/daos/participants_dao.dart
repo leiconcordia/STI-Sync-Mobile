@@ -22,6 +22,29 @@ class ParticipantsDao extends DatabaseAccessor<AppDatabase> with _$ParticipantsD
     return list.firstOrNull;
   }
 
+  Future<CachedParticipant?> findParticipant({
+    String? studentAuthUid,
+    String? studentNumber,
+    required String eventId,
+  }) async {
+    if (studentAuthUid != null && studentAuthUid.trim().isNotEmpty) {
+      final byId = await (select(cachedParticipants)
+            ..where((t) => t.id.equals(studentAuthUid.trim()) & t.eventId.equals(eventId))
+            ..limit(1))
+          .get();
+      if (byId.isNotEmpty) return byId.first;
+    }
+    if (studentNumber != null && studentNumber.trim().isNotEmpty) {
+      final cleanNum = studentNumber.trim();
+      final byNum = await (select(cachedParticipants)
+            ..where((t) => t.studentNumber.equals(cleanNum) & t.eventId.equals(eventId))
+            ..limit(1))
+          .get();
+      if (byNum.isNotEmpty) return byNum.first;
+    }
+    return null;
+  }
+
   Future<List<CachedParticipant>> getAllForEvent(String eventId) {
     return (select(cachedParticipants)..where((t) => t.eventId.equals(eventId))).get();
   }

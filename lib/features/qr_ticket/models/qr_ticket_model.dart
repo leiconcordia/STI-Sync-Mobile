@@ -23,13 +23,26 @@ class QrTicketModel {
   });
 
   /// Generates the JSON payload to be encoded in the QR code.
-  /// Per agent.md section 13: { eventId, studentId, studentAuthUid, generatedAt }
+  /// Includes STI_STUDENT_ID identifier for universal scanner compatibility.
   String toQrPayload() {
     return json.encode({
+      'type': 'STI_STUDENT_ID',
       'eventId': eventId,
       'studentId': studentId,
       'studentAuthUid': studentAuthUid,
       'generatedAt': generatedAt.toIso8601String(),
+    });
+  }
+
+  /// Generates a universal student pass payload independent of any single event.
+  static String universalPayload({
+    required String studentId,
+    required String studentAuthUid,
+  }) {
+    return json.encode({
+      'type': 'STI_STUDENT_ID',
+      'studentId': studentId,
+      'studentAuthUid': studentAuthUid,
     });
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sti_sync/features/auth/views/login_screen.dart';
+import 'package:sti_sync/features/auth/views/change_password_screen.dart';
 import 'package:sti_sync/features/auth/views/reenrollment_expired_screen.dart';
 import 'package:sti_sync/features/auth/views/profile_completion/profile_completion_flow_screen.dart';
 import 'package:sti_sync/features/auth/views/splash_screen.dart';
@@ -51,8 +52,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       final isAuth = authState.isAuthenticated;
       final currentStudent = authState.student;
 
-      final isProfileIncomplete = currentStudent != null &&
-          (!currentStudent.isProfileComplete || currentStudent.requiresPasswordChange);
+      final needsProfile = currentStudent != null && !currentStudent.isProfileComplete;
+      final needsPassword = currentStudent != null &&
+          currentStudent.isProfileComplete && currentStudent.requiresPasswordChange;
+      final requiredPath = needsProfile ? '/complete-profile' :
+          (needsPassword ? '/change-password' : null);
 
       // Paths that don't require authentication
       final isAuthPath = state.matchedLocation == '/login' ||
@@ -61,21 +65,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       // If at splash screen:
       if (state.matchedLocation == '/') {
         if (isAuth) {
-          return isProfileIncomplete ? '/complete-profile' : '/dashboard';
+          return requiredPath ?? '/dashboard';
         }
         return null;
       }
 
       if (isAuth) {
-        if (isProfileIncomplete) {
-          if (state.matchedLocation != '/complete-profile') {
-            return '/complete-profile';
+        if (requiredPath != null) {
+          if (state.matchedLocation != requiredPath) {
+            return requiredPath;
           }
           return null;
         }
 
         // Fully authenticated, ACTIVE student with complete profile
-        if (isAuthPath || state.matchedLocation == '/complete-profile') {
+        if (isAuthPath || state.matchedLocation == '/complete-profile' ||
+            state.matchedLocation == '/change-password') {
           return '/dashboard';
         }
       } else {
@@ -107,6 +112,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'completeProfile',
         path: '/complete-profile',
         builder: (context, state) => const ProfileCompletionFlowScreen(),
+      ),
+      GoRoute(
+        name: 'changePassword',
+        path: '/change-password',
+        builder: (context, state) => const ChangePasswordScreen(),
       ),
       GoRoute(
         name: 'reenrollmentExpired',

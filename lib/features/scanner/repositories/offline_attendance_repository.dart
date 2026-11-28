@@ -141,6 +141,8 @@ class OfflineAttendanceRepository {
 
       for (var mDoc in membersSnap.docs) {
         final mData = mDoc.data();
+        final status = (mData['status'] as String?)?.toLowerCase().trim() ?? '';
+        if (status.isNotEmpty && status != 'active') continue;
         final sId = mData['studentId'] as String?;
         final sAuthUid = mData['studentAuthUid'] as String?;
         final sNum = mData['student_id'] as String?;

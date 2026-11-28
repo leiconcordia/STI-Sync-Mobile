@@ -3,26 +3,50 @@ class OrganizationMemberModel {
   final String organizationId;
   final String organizationName;
   final String organizationAcronym;
+  final String organizationTypeId;
+  final String organizationTypeName;
+  final bool isOrganizationActive;
   final String? logoUrl;
   final String role; // "Member", "President", "Secretary", etc.
   final bool isOfficer;
   final String? officerId; // organization_officers document ID if officer
-  final String status; // "active" | "pending" | "rejected"
+  final String? appointmentStatus; // "pending_acceptance" | "accepted" | "declined"
+  final String status; // "active" | "pending_removal" | "pending" | "removed" | "rejected" | "inactive"
 
   const OrganizationMemberModel({
     required this.id,
     required this.organizationId,
     required this.organizationName,
     required this.organizationAcronym,
+    this.organizationTypeId = '',
+    this.organizationTypeName = '',
+    this.isOrganizationActive = true,
     this.logoUrl,
     required this.role,
     required this.isOfficer,
     this.officerId,
+    this.appointmentStatus,
     this.status = 'active',
   });
 
-  bool get isPending => status.toLowerCase() == 'pending';
-  bool get isActive => status.toLowerCase() == 'active';
+  String get normalizedStatus => status.trim().toLowerCase();
+
+  bool get isPending => normalizedStatus == 'pending';
+  bool get isActive => normalizedStatus == 'active';
+  bool get isPendingRemoval => normalizedStatus == 'pending_removal';
+  bool get isOfficerPendingAcceptance =>
+      appointmentStatus?.trim().toLowerCase() == 'pending_acceptance';
+  bool get isConfirmedOfficer =>
+      isOfficer &&
+      !isOfficerPendingAcceptance &&
+      appointmentStatus?.trim().toLowerCase() != 'declined';
+
+  /// Matches Web's exact active membership rule for counting against
+  /// global and per-organization-type caps:
+  /// - Includes only `active` and `pending_removal`
+  /// - Excludes `removed`, `rejected`, `inactive`, `pending`, and archived/deleted orgs.
+  bool get countsTowardMembershipLimit =>
+      isOrganizationActive && (isActive || isPendingRemoval);
 
   String get initials {
     if (organizationAcronym.isNotEmpty) {

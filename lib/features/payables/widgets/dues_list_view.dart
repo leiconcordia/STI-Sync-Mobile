@@ -85,7 +85,7 @@ class DuesListView extends ConsumerWidget {
     if (due.organizationName?.isNotEmpty == true) {
       orgName = due.organizationName!;
     } else if (isCampus) {
-      orgName = 'SAO Campus';
+      orgName = 'SAS';
     } else if (due.organizationId?.isNotEmpty == true) {
       final matching = myOrgs.where((o) => o.organizationId == due.organizationId).firstOrNull;
       if (matching != null && matching.organizationName.toString().isNotEmpty) {
@@ -172,7 +172,7 @@ class DuesListView extends ConsumerWidget {
                         const SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            isCampus ? 'SAO Campus' : orgName,
+                            isCampus ? 'SAS' : orgName,
                             style: TextStyle(
                               color: badgeColor,
                               fontWeight: FontWeight.bold,

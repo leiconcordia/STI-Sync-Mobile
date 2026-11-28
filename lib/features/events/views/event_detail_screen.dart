@@ -9,6 +9,7 @@ import 'package:sti_sync/core/utils/date_formatter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sti_sync/shared/providers/providers.dart';
 import 'package:sti_sync/features/events/models/event_model.dart';
+import 'package:sti_sync/features/events/widgets/attendance_guide_bottom_sheet.dart';
 import 'package:sti_sync/features/payables/models/payable_model.dart';
 
 class EventDetailScreen extends ConsumerWidget {
@@ -31,7 +32,7 @@ class EventDetailScreen extends ConsumerWidget {
           onPressed: () => context.pop(),
         ),
         title: Text(
-          'Event Details',
+          'Activity Details',
           style: AppTextStyles.h2.copyWith(color: AppColors.primaryDark),
         ),
         centerTitle: true,
@@ -55,7 +56,7 @@ class EventDetailScreen extends ConsumerWidget {
           final categoryName =
               ref.watch(categoryNameProvider(event.eventCategoryId));
 
-          String orgName = event.isCampusWide ? 'STI College / SAO' : (resolvedOrgName.valueOrNull ?? 'Student Organization');
+          String orgName = event.isCampusWide ? 'STI College / SAS' : (resolvedOrgName.valueOrNull ?? 'Student Organization');
           String? logoUrl;
           if (orgDataAsync != null) {
             orgDataAsync.whenData((orgMap) {
@@ -241,7 +242,7 @@ class EventDetailScreen extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
-                                  event.isCampusWide ? 'SAO / School' : 'Club',
+                                  event.isCampusWide ? 'SAS / School' : 'Club',
                                   style: TextStyle(
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.bold,
@@ -298,10 +299,6 @@ class EventDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
 
-                    // Admission & Event Fee (Total Budget is strictly hidden from students)
-                    _buildAdmissionAndFeeSection(event),
-                    const SizedBox(height: 20),
-
                     // Target Audience & Eligibility
                     _buildTargetAudienceSection(event),
                     const SizedBox(height: 20),
@@ -323,10 +320,6 @@ class EventDetailScreen extends ConsumerWidget {
                       _buildOrganizersSection(event),
                       const SizedBox(height: 20),
                     ],
-
-                    // Attendance & Certification Requirements
-                    _buildAttendanceAndCertificateSection(event),
-                    const SizedBox(height: 20),
 
                     if (event.sessions.isNotEmpty) ...[
                       Text(
@@ -439,15 +432,10 @@ class EventDetailScreen extends ConsumerWidget {
                             width: double.infinity,
                             height: 48,
                             child: ElevatedButton.icon(
-                              onPressed: () {
-                                context.pushNamed(
-                                  'qrTicket',
-                                  pathParameters: {'eventId': eventId},
-                                );
-                              },
+                              onPressed: null,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.grey.shade800,
-                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: Colors.grey.shade800,
+                                disabledForegroundColor: Colors.white,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -461,7 +449,7 @@ class EventDetailScreen extends ConsumerWidget {
                               label: const FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Ticket Revoked (Event Cancelled)',
+                                  'Activity Cancelled',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 15,
@@ -472,71 +460,37 @@ class EventDetailScreen extends ConsumerWidget {
                           );
                         }
 
-                        // Concluded or Archived Event
+                        // Concluded or Archived Activity
                         if (event.isCompleted || event.isArchived) {
                           if (matchingCert != null) {
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 48,
-                                  child: ElevatedButton.icon(
-                                    onPressed: () {
-                                      context.pushNamed(
-                                        'certificateDetail',
-                                        pathParameters: {'certificateId': matchingCert.id},
-                                        extra: matchingCert,
-                                      );
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFFE5A100),
-                                      foregroundColor: Colors.white,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                    ),
-                                    icon: const Icon(Icons.workspace_premium_rounded, size: 20),
-                                    label: const Text(
-                                      'Claim / Download Certificate',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 15,
-                                      ),
-                                    ),
+                            return SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  context.pushNamed(
+                                    'certificateDetail',
+                                    pathParameters: {'certificateId': matchingCert.id},
+                                    extra: matchingCert,
+                                  );
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFFE5A100),
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 38,
-                                  child: OutlinedButton.icon(
-                                    onPressed: () {
-                                      context.pushNamed(
-                                        'qrTicket',
-                                        pathParameters: {'eventId': eventId},
-                                      );
-                                    },
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: Colors.grey.shade300),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    icon: const Icon(Icons.lock_clock_outlined,
-                                        size: 16, color: Color(0xFF64748B)),
-                                    label: const Text(
-                                      'Gate Check-in Closed (View Pass)',
-                                      style: TextStyle(
-                                        color: Color(0xFF64748B),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
+                                icon: const Icon(Icons.workspace_premium_rounded, size: 20),
+                                label: const Text(
+                                  'Claim / Download Certificate',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
                                   ),
                                 ),
-                              ],
+                              ),
                             );
                           }
 
@@ -559,7 +513,7 @@ class EventDetailScreen extends ConsumerWidget {
                                       SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
-                                          'Certificates are enabled for this event. Your certificate will be claimable once issued.',
+                                          'Certificates are enabled for this activity. Your certificate will be claimable once issued.',
                                           style: TextStyle(
                                             color: Color(0xFF92400E),
                                             fontSize: 11,
@@ -575,15 +529,10 @@ class EventDetailScreen extends ConsumerWidget {
                                 width: double.infinity,
                                 height: 48,
                                 child: ElevatedButton.icon(
-                                  onPressed: () {
-                                    context.pushNamed(
-                                      'qrTicket',
-                                      pathParameters: {'eventId': eventId},
-                                    );
-                                  },
+                                  onPressed: null,
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF64748B),
-                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor: const Color(0xFF64748B),
+                                    disabledForegroundColor: Colors.white,
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14),
@@ -593,7 +542,7 @@ class EventDetailScreen extends ConsumerWidget {
                                   label: const FittedBox(
                                     fit: BoxFit.scaleDown,
                                     child: Text(
-                                      'Event Concluded — Gate Check-in Closed',
+                                      'Activity Concluded — Attendance Closed',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 14,
@@ -606,32 +555,16 @@ class EventDetailScreen extends ConsumerWidget {
                           );
                         }
 
-                        // Normal Upcoming or Ongoing Event
-                        if (!event.requiresAttendance) {
-                          return Container(
-                            width: double.infinity,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFBFDBFE)),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.info_outline_rounded, size: 20, color: AppColors.primary),
-                                SizedBox(width: 8),
-                                Text(
-                                  'View Details Only — No Attendance Required',
-                                  style: TextStyle(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
+                        // Normal Upcoming or Ongoing Activity
+                        final student = ref.watch(authViewModelProvider).student;
+                        final myOrgs = ref.watch(myOrganizationsProvider).valueOrNull ?? [];
+                        final studentOrgIds = myOrgs.map((m) => m.organizationId).toList();
+                        final bool isParticipantNeedingAttendance =
+                            event.requiresAttendance &&
+                            event.isStudentEligible(student, studentOrgIds: studentOrgIds);
+
+                        if (!isParticipantNeedingAttendance) {
+                          return const SizedBox.shrink();
                         }
 
                         return SizedBox(
@@ -639,26 +572,23 @@ class EventDetailScreen extends ConsumerWidget {
                           height: 48,
                           child: ElevatedButton.icon(
                             onPressed: () {
-                              context.pushNamed(
-                                'qrTicket',
-                                pathParameters: {'eventId': eventId},
-                              );
+                              AttendanceGuideBottomSheet.show(context, event);
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              backgroundColor: AppColors.secondary,
+                              foregroundColor: AppColors.primaryDark,
                               elevation: 0,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
                             icon: const Icon(
-                              Icons.qr_code_rounded,
+                              Icons.schedule_rounded,
                               size: 20,
-                              color: Colors.white,
+                              color: AppColors.primaryDark,
                             ),
                             label: const Text(
-                              'View Digital QR Ticket',
+                              'View Attendance Guide',
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
@@ -680,84 +610,6 @@ class EventDetailScreen extends ConsumerWidget {
             child:
                 Text('Error: $err', style: const TextStyle(color: Colors.red))),
       ),
-    );
-  }
-
-  Widget _buildAdmissionAndFeeSection(EventModel event) {
-    final fee = event.adminFeeOverride ?? 0.0;
-    final isFree = fee <= 0;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Admission & Event Fee',
-          style: AppTextStyles.bodyLarge.copyWith(
-            color: AppColors.primaryDark,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Column(
-            children: [
-              if (!isFree) ...[
-                _buildInfoRow(
-                  Icons.confirmation_number_outlined,
-                  'Event Fee',
-                  _formatCurrency(fee),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline, size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Payment of the event fee is required to unlock your QR ticket.',
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else ...[
-                _buildInfoRow(
-                  Icons.verified_outlined,
-                  'Admission',
-                  'Free Admission',
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF047857)),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'No payment required. Eligible students can access their digital QR pass for entry.',
-                          style: AppTextStyles.labelSmall.copyWith(
-                            color: const Color(0xFF047857),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
     );
   }
 
@@ -994,67 +846,6 @@ class EventDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAttendanceAndCertificateSection(EventModel event) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Attendance & Certification',
-          style: AppTextStyles.bodyLarge.copyWith(
-            color: AppColors.primaryDark,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Column(
-            children: [
-              _buildInfoRow(
-                Icons.how_to_reg_outlined,
-                'Attendance Status',
-                event.mandatoryAttendance
-                    ? 'Mandatory Attendance'
-                    : (event.attendanceEnabled
-                        ? 'Required'
-                        : 'Optional'),
-              ),
-              Divider(color: Colors.grey.shade200, height: 1),
-              _buildInfoRow(
-                Icons.workspace_premium_outlined,
-                'Certificate',
-                event.certificatesEnabled
-                    ? (event.autoIssueCertificates
-                        ? 'Auto-issued upon attendance'
-                        : 'Issued upon evaluation/completion')
-                    : 'No certificate issued',
-              ),
-              if (event.certificateSignatory != null &&
-                  event.certificateSignatory!.trim().isNotEmpty) ...[
-                Divider(color: Colors.grey.shade200, height: 1),
-                _buildInfoRow(
-                  Icons.edit_note_rounded,
-                  'Signatory',
-                  event.certificateSignatory!,
-                ),
-              ],
-              Divider(color: Colors.grey.shade200, height: 1),
-              _buildInfoRow(
-                Icons.devices_other_outlined,
-                'Format',
-                event.eventFormat.isNotEmpty ? event.eventFormat : 'On-Campus Activity',
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildBannerImage(EventModel event) {
     Widget banner;
     if (event.bannerImageUrl != null && event.bannerImageUrl!.isNotEmpty) {
@@ -1169,21 +960,33 @@ class EventDetailScreen extends ConsumerWidget {
     }
     final start = _parseSessionDateTime(session, session.startTime);
     final opens = _parseSessionDateTime(session, session.timeInOpen) ?? start;
-    final graceMinutes =
-        (event.gracePeriodMinutes ?? 0).clamp(0, 24 * 60).toInt();
-    final onTimeUntil = start?.add(Duration(minutes: graceMinutes));
+    final markLateDt = session.isLateEnabled &&
+            (session.markLateAfter ?? '').trim().isNotEmpty
+        ? _parseSessionDateTime(session, session.markLateAfter!.trim())
+        : null;
+    final DateTime? onTimeUntil;
+    if (markLateDt != null) {
+      onTimeUntil = markLateDt;
+    } else if (event.gracePeriodMinutes != null && opens != null) {
+      final graceMinutes =
+          event.gracePeriodMinutes!.clamp(0, 24 * 60).toInt();
+      onTimeUntil = (start ?? opens).add(Duration(minutes: graceMinutes));
+    } else {
+      onTimeUntil = null;
+    }
     final configuredClose = _parseSessionDateTime(session, session.timeInClose);
     final fallbackClose = configuredClose ??
         _parseSessionDateTime(session, session.endTime) ??
         onTimeUntil ??
-        start;
-    final thresholdClose = event.lateThresholdMinutes == null || start == null
-        ? fallbackClose
-        : start.add(
-            Duration(
-              minutes: event.lateThresholdMinutes!.clamp(0, 24 * 60).toInt(),
-            ),
-          );
+        opens;
+    final thresholdClose = configuredClose ??
+        (event.lateThresholdMinutes == null || (start ?? opens) == null
+            ? fallbackClose
+            : (start ?? opens)!.add(
+                Duration(
+                  minutes: event.lateThresholdMinutes!.clamp(0, 24 * 60).toInt(),
+                ),
+              ));
     final lateUntil = thresholdClose != null &&
             onTimeUntil != null &&
             thresholdClose.isBefore(onTimeUntil)
@@ -1203,11 +1006,16 @@ class EventDetailScreen extends ConsumerWidget {
         const SizedBox(height: 8),
         _buildGuideRow('Time-In Opens', _formatTime(opens)),
         if (onTimeUntil != null)
-          _buildGuideRow('On-Time Check-In Until', _formatTime(onTimeUntil)),
-        _buildGuideRow('Time-In Closes (Late Cutoff)', _formatTime(lateUntil)),
-        if (event.gracePeriodMinutes == null && onTimeUntil != null)
+          _buildGuideRow(
+            markLateDt != null
+                ? 'Considered Late After'
+                : 'On-Time Check-In Until',
+            _formatTime(onTimeUntil),
+          ),
+        _buildGuideRow('Time-In Closes', _formatTime(lateUntil)),
+        if (onTimeUntil == null)
           _buildGuideNotice(
-              'Check in promptly once time-in opens to be marked on time.'),
+              'Check in between ${_formatTime(opens)} and ${_formatTime(lateUntil)} to be marked Present.'),
         if (session.hasTimeOut) ...[
           const SizedBox(height: 8),
           _buildGuideRow(
@@ -1281,8 +1089,6 @@ class EventDetailScreen extends ConsumerWidget {
 
   String _formatTime(DateTime? value) =>
       value == null ? 'Not set' : formatAppTime(value);
-
-  String _formatCurrency(double value) => formatCurrency(value);
 
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Padding(

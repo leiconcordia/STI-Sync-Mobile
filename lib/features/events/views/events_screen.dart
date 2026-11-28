@@ -70,7 +70,7 @@ class EventsScreen extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Events', style: AppTextStyles.h1.copyWith(fontSize: 28, color: AppColors.primaryDark)),
+                  Text('Activities', style: AppTextStyles.h1.copyWith(fontSize: 28, color: AppColors.primaryDark)),
                   IconButton(
                     icon: const Icon(Icons.search, size: 28, color: AppColors.primaryDark),
                     onPressed: () {},
@@ -167,7 +167,7 @@ class EventsScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'No Events Found',
+                                'No Activities Found',
                                 style: AppTextStyles.h2.copyWith(
                                   color: AppColors.primaryDark,
                                   fontSize: 18,
@@ -176,14 +176,14 @@ class EventsScreen extends ConsumerWidget {
                               const SizedBox(height: 6),
                               Text(
                                 searchQuery.isNotEmpty
-                                    ? 'No events match "$searchQuery".'
+                                    ? 'No activities match "$searchQuery".'
                                     : (filter == EventFilterCategory.schoolSao
-                                        ? 'No institutional SAO / School events available.'
+                                        ? 'No institutional SAS / School activities available.'
                                         : (filter == EventFilterCategory.myOrgs
-                                            ? 'No events from your joined clubs.'
+                                            ? 'No activities from your joined clubs.'
                                             : (filter == EventFilterCategory.completed
-                                                ? 'No completed events found.'
-                                                : 'No upcoming events available right now.'))),
+                                                ? 'No completed activities found.'
+                                                : 'No upcoming activities available right now.'))),
                                 textAlign: TextAlign.center,
                                 style: AppTextStyles.bodyMedium.copyWith(color: Colors.grey.shade600),
                               ),

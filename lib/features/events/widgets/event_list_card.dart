@@ -6,6 +6,7 @@ import 'package:sti_sync/core/theme/app_text_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sti_sync/shared/providers/providers.dart';
 import '../models/event_model.dart';
+import 'attendance_guide_bottom_sheet.dart';
 
 class EventListCard extends ConsumerWidget {
   final EventModel event;
@@ -21,6 +22,12 @@ class EventListCard extends ConsumerWidget {
 
     final categoryName = ref.watch(categoryNameProvider(event.eventCategoryId));
     final actualParticipantCount = ref.watch(actualParticipantCountProvider(event.id));
+    final student = ref.watch(authViewModelProvider).student;
+    final myOrgs = ref.watch(myOrganizationsProvider).valueOrNull ?? [];
+    final studentOrgIds = myOrgs.map((m) => m.organizationId).toList();
+    final bool isParticipantNeedingAttendance =
+        event.requiresAttendance &&
+        event.isStudentEligible(student, studentOrgIds: studentOrgIds);
 
     final hasBanner = event.bannerImageUrl != null && event.bannerImageUrl!.trim().isNotEmpty;
 
@@ -184,7 +191,7 @@ class EventListCard extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     event.isCampusWide
-                        ? 'STI College / SAO'
+                        ? 'STI College / SAS'
                         : (orgName.valueOrNull ?? 'Student Organization'),
                     style: AppTextStyles.labelSmall.copyWith(
                       color: event.isCampusWide ? AppColors.primaryDark : Colors.indigo.shade900,
@@ -206,7 +213,7 @@ class EventListCard extends ConsumerWidget {
                     ),
                   ),
                   child: Text(
-                    event.isCampusWide ? 'SAO / Admin' : 'Club Org',
+                    event.isCampusWide ? 'SAS / Admin' : 'Club Org',
                     style: AppTextStyles.labelSmall.copyWith(
                       color: event.isCampusWide ? AppColors.primary : Colors.indigo.shade800,
                       fontSize: 10,
@@ -261,31 +268,39 @@ class EventListCard extends ConsumerWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                if (event.requiresAttendance) ...[
-                  GestureDetector(
-                    onTap: () {
-                      context.pushNamed('eventDetail', pathParameters: {'eventId': event.id});
-                    },
+                GestureDetector(
+                  onTap: () {
+                    context.pushNamed('eventDetail', pathParameters: {'eventId': event.id});
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                    ),
                     child: Text(
                       'View Details',
-                      style: AppTextStyles.bodyMedium.copyWith(
+                      style: AppTextStyles.labelSmall.copyWith(
                         color: AppColors.primaryDark,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
+                ),
+                if (isParticipantNeedingAttendance)
                   GestureDetector(
                     onTap: () {
-                      context.pushNamed('qrTicket', pathParameters: {'eventId': event.id});
+                      AttendanceGuideBottomSheet.show(context, event);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
                         color: AppColors.secondary,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'View Ticket',
+                        'View Attendance Guide',
                         style: AppTextStyles.labelSmall.copyWith(
                           color: AppColors.primaryDark,
                           fontWeight: FontWeight.bold,
@@ -293,41 +308,6 @@ class EventListCard extends ConsumerWidget {
                       ),
                     ),
                   ),
-                ] else ...[
-                  Row(
-                    children: [
-                      const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        'No Scanners Required',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      context.pushNamed('eventDetail', pathParameters: {'eventId': event.id});
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-                      ),
-                      child: Text(
-                        'View Details',
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

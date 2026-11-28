@@ -543,15 +543,27 @@ class _ScannerModeScreenState extends ConsumerState<ScannerModeScreen> {
           final name = (rawTitle != null && rawTitle.trim().isNotEmpty)
               ? rawTitle.trim()
               : 'Session ${index + 1}';
-          final startTime = s['startTime'] as String? ?? '';
-          final endTime = s['endTime'] as String? ?? '';
-          final formattedStart = formatAppTime(startTime);
-          final formattedEnd = formatAppTime(endTime);
+          final startTime = (s['startTime'] as String? ?? '').trim();
+          final endTime = (s['endTime'] as String? ?? '').trim();
+          final timeInOpen = (s['timeInOpen'] as String? ?? '').trim();
+          final timeInClose = (s['timeInClose'] as String? ?? '').trim();
+          final hasTimeOut = s['hasTimeOut'] == true;
+          final timeOutClose = (s['timeOutClose'] as String? ?? '').trim();
+          final effectiveStart = timeInOpen.isNotEmpty ? timeInOpen : startTime;
+          final effectiveEnd = (hasTimeOut && timeOutClose.isNotEmpty)
+              ? timeOutClose
+              : (timeInClose.isNotEmpty ? timeInClose : endTime);
+          final formattedStart = formatAppTime(effectiveStart, fallback: '');
+          final formattedEnd = formatAppTime(effectiveEnd, fallback: '');
           final time = (formattedStart.isNotEmpty && formattedEnd.isNotEmpty)
               ? '$formattedStart - $formattedEnd'
-              : (startTime.isNotEmpty && endTime.isNotEmpty)
-                  ? '$startTime - $endTime'
-                  : '';
+              : (formattedStart.isNotEmpty
+                  ? formattedStart
+                  : (formattedEnd.isNotEmpty
+                      ? formattedEnd
+                      : (effectiveStart.isNotEmpty && effectiveEnd.isNotEmpty
+                          ? '$effectiveStart - $effectiveEnd'
+                          : '')));
           final isSelected = id == activeSessionId;
 
           return Padding(

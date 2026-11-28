@@ -59,14 +59,14 @@ class PaymentInstructionsBottomSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Payment Instructions & Policies',
+                        'Payment Instructions',
                         style: AppTextStyles.h2.copyWith(
                           color: AppColors.primaryDark,
                           fontSize: 18,
                         ),
                       ),
                       Text(
-                        'How to settle payables and unlock event QR passes',
+                        'How to settle your organization payables',
                         style: AppTextStyles.labelSmall.copyWith(
                           color: Colors.grey.shade600,
                         ),
@@ -78,56 +78,12 @@ class PaymentInstructionsBottomSheet extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             _buildChannelCard(
-              icon: Icons.school_outlined,
-              badgeColor: Colors.blue.shade700,
-              badgeLabel: 'SAO / School Fees',
-              title: 'Pay at the SAO / Cashier Counter',
-              description:
-                  'Present your 11-digit Student ID Number at the SAO Office or Cashier.',
-            ),
-            const SizedBox(height: 12),
-            _buildChannelCard(
               icon: Icons.groups_outlined,
               badgeColor: Colors.purple.shade600,
               badgeLabel: 'Club / Org Fees',
-              title: 'Pay to Club Treasurer / Officers',
+              title: 'Pay Directly to Your Organization Officer',
               description:
-                  'Visit your club booth or designated organization officers during collection periods to settle membership dues and club event fees.',
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.primaryDark.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.primaryDark.withValues(alpha: 0.1)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.lock_clock_outlined, size: 18, color: AppColors.primaryDark),
-                      const SizedBox(width: 8),
-                      Text(
-                        'QR Ticket Unlock Rules',
-                        style: AppTextStyles.bodyMedium.copyWith(
-                          color: AppColors.primaryDark,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '• Event QR Ticket Unlock: While event fees should mostly be settled in full, administrators can unlock your event QR code pass regardless of payment status (full, partial, or pending).\n• Real-Time Pass Sync: Once an admin or cashier records your transaction or grants access, your event QR code pass unlocks automatically in real time.',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: Colors.grey.shade800,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
+                  'Visit your organization officer or club treasurer during collection periods to settle your payables.',
             ),
             const SizedBox(height: 24),
             SizedBox(

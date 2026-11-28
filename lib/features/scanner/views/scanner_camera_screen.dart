@@ -57,21 +57,46 @@ class _ScannerCameraScreenState extends ConsumerState<ScannerCameraScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final payload = jsonDecode(rawValue) as Map<String, dynamic>;
-      final qrEventId = payload['eventId'] as String?;
-      final studentAuthUid = payload['studentAuthUid'] as String?;
-      // final qrStudentId = payload['studentId'] as String?; // Human readable ID
+      String? studentAuthUid;
+      String? studentNumber;
 
-      if (qrEventId == null || studentAuthUid == null) {
-        throw const FormatException('Invalid QR payload');
+      try {
+        final decoded = jsonDecode(rawValue);
+        if (decoded is Map<String, dynamic>) {
+          studentAuthUid = decoded['studentAuthUid'] as String? ?? decoded['authUid'] as String?;
+          studentNumber = decoded['studentId'] as String? ?? decoded['studentNumber'] as String?;
+
+          // If this is a legacy per-event QR ticket, it has an eventId.
+          // If the eventId is provided AND type is not STI_STUDENT_ID, check if it was generated for another event.
+          final qrEventId = decoded['eventId'] as String?;
+          final isUniversal = decoded['type'] == 'STI_STUDENT_ID' || qrEventId == null || qrEventId.trim().isEmpty;
+          if (!isUniversal && qrEventId.trim() != widget.eventId.trim()) {
+            await _showOverlay(
+              ScanResultType.wrongEvent,
+              null,
+              extraMessage: 'This QR ticket was issued for a different event.',
+            );
+            return;
+          }
+        } else if (decoded is String) {
+          studentNumber = decoded.trim();
+        }
+      } catch (_) {
+        // Plain text barcode (e.g. 11-digit STI ID barcode scanned from physical card)
+        final cleanRaw = rawValue.trim();
+        if (cleanRaw.length >= 8 && RegExp(r'^\d+$').hasMatch(cleanRaw)) {
+          studentNumber = cleanRaw;
+        } else {
+          studentAuthUid = cleanRaw;
+        }
       }
 
-      // VALIDATION 1: Event ID check
-      if (qrEventId.trim() != widget.eventId.trim()) {
+      if ((studentAuthUid == null || studentAuthUid.isEmpty) &&
+          (studentNumber == null || studentNumber.isEmpty)) {
         await _showOverlay(
-          ScanResultType.wrongEvent, 
-          null, 
-          extraMessage: 'QR Event ID: "${qrEventId.trim()}"\nExpected: "${widget.eventId.trim()}"',
+          ScanResultType.invalidFormat,
+          null,
+          extraMessage: 'Unrecognized QR code. Please present an STI Student QR code.',
         );
         return;
       }
@@ -206,23 +231,25 @@ class _ScannerCameraScreenState extends ConsumerState<ScannerCameraScreen> {
       final db = ref.read(appDatabaseProvider);
 
       // VALIDATION 3: Participant check (Drift local database)
-      final participant = await db.participantsDao.getParticipantByStudentId(
-        studentAuthUid,
-        widget.eventId,
+      final participant = await db.participantsDao.findParticipant(
+        studentAuthUid: studentAuthUid,
+        studentNumber: studentNumber,
+        eventId: widget.eventId,
       );
 
       if (participant == null) {
         await _showOverlay(
           ScanResultType.notRegistered,
           null,
-          extraMessage: 'Student is not registered for this event.',
+          extraMessage: 'Student is not in the eligible attendee roster for this event.',
         );
         return;
       }
 
       // VALIDATION 4: Duplicate check
+      final effectiveUid = participant.id.isNotEmpty ? participant.id : (studentAuthUid ?? '');
       final existing = await db.attendanceDao.checkDuplicate(
-        studentId: studentAuthUid,
+        studentId: effectiveUid,
         studentNumber: participant.studentNumber,
         eventId: widget.eventId,
         sessionId: widget.sessionId,
@@ -246,13 +273,13 @@ class _ScannerCameraScreenState extends ConsumerState<ScannerCameraScreen> {
       // SUCCESS: Write to local database
       final currentUserId = ref.read(authViewModelProvider).student?.id ?? 'Unknown';
       final scanTimestamp = now.millisecondsSinceEpoch;
-      final localId = '${studentAuthUid}_${widget.sessionId}_${widget.gateType}_$scanTimestamp';
+      final localId = '${effectiveUid}_${widget.sessionId}_${widget.gateType}_$scanTimestamp';
 
       final record = OfflineAttendanceCompanion(
         localId: drift.Value(localId),
         eventId: drift.Value(widget.eventId),
         sessionId: drift.Value(widget.sessionId),
-        studentId: drift.Value(studentAuthUid),
+        studentId: drift.Value(effectiveUid),
         studentName: drift.Value(participant.studentName),
         gateType: drift.Value(widget.gateType),
         scanMethod: const drift.Value('QR'),

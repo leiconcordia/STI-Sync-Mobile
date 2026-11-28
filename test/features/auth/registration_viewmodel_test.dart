@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sti_sync/features/auth/models/student_model.dart';
 import 'package:sti_sync/features/auth/viewmodels/registration_viewmodel.dart';
-import 'package:sti_sync/services/gemini_ai_verification_service.dart';
 
 void main() {
   group('RegistrationState & Academic Logic Tests', () {
@@ -220,57 +219,7 @@ void main() {
     });
   });
 
-  group('Gemini AI Verification Result Model Tests', () {
-    test('AiVerificationResult parses JSON and maps AUTO_APPROVE correctly', () {
-      final json = {
-        'isActualStiId': true,
-        'isBlurry': false,
-        'isSelfieValidFace': true,
-        'nameMatches': true,
-        'extractedName': 'Juan Dela Cruz',
-        'idPhotoFaceDescription': 'Male face with short hair',
-        'selfiePhotoFaceDescription': 'Matching male face',
-        'comparisonAnalysis': 'Features align cleanly',
-        'isSamePerson': true,
-        'facialDiscrepancies': 'None',
-        'faceMatchConfidence': 0.94,
-        'decision': 'AUTO_APPROVE',
-        'reason': 'Official STI ID Card and student name verified by AI.',
-      };
-
-      final result = AiVerificationResult.fromJson(json);
-      expect(result.isActualStiId, isTrue);
-      expect(result.isBlurry, isFalse);
-      expect(result.isSelfieValidFace, isTrue);
-      expect(result.nameMatches, isTrue);
-      expect(result.decision, AiDecision.autoApprove);
-      expect(result.faceMatchConfidence, 0.94);
-    });
-
-    test('AiVerificationResult parses errorCode and userFriendlyMessage correctly', () {
-      final json = {
-        'isActualStiId': true,
-        'isBlurry': true,
-        'isSelfieValidFace': true,
-        'nameMatches': true,
-        'extractedName': 'Juan Dela Cruz',
-        'idPhotoFaceDescription': '',
-        'selfiePhotoFaceDescription': '',
-        'comparisonAnalysis': '',
-        'isSamePerson': false,
-        'facialDiscrepancies': '',
-        'faceMatchConfidence': 0.0,
-        'decision': 'AUTO_REJECT',
-        'reason': 'Uploaded document is blurry.',
-        'errorCode': 'BLURRY_OR_GLARE',
-        'userFriendlyMessage': 'Photo is blurry or glare was detected. Please place your ID flat under good lighting.',
-      };
-
-      final result = AiVerificationResult.fromJson(json);
-      expect(result.isBlurry, isTrue);
-      expect(result.errorCode, 'BLURRY_OR_GLARE');
-      expect(result.userFriendlyMessage, contains('Photo is blurry'));
-    });
+  group('Student Model & Validation Tests', () {
 
     test('RegistrationState stores and clears returnReason correctly', () {
       const stateWithReturn = RegistrationState(

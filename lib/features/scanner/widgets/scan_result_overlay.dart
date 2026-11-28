@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:sti_sync/core/theme/app_colors.dart';
 import 'package:sti_sync/core/theme/app_text_styles.dart';
 import '../../../core/local/app_database.dart';
@@ -71,17 +72,31 @@ class _ScanResultOverlayState extends State<ScanResultOverlay> with SingleTicker
         final isLate = widget.status?.toLowerCase() == 'late';
         bgColor = isLate ? Colors.orange.shade800 : Colors.green.shade700;
         icon = isLate ? Icons.access_time : Icons.check_circle_outline;
-        if (widget.gateType == 'Time-Out') {
-          title = isLate ? 'CHECKED OUT (LATE)' : 'CHECKED OUT ✓';
+        if (widget.participant != null) {
+          String coursePart = 'Student';
+          if (widget.participant!.course != null && widget.participant!.course!.trim().isNotEmpty) {
+            coursePart = widget.participant!.course!.trim();
+            if (coursePart.contains('-')) {
+              coursePart = coursePart.split('-').first.trim();
+            } else if (coursePart.contains('•')) {
+              coursePart = coursePart.split('•').first.trim();
+            }
+          }
+          final actionPart = widget.gateType == 'Time-Out'
+              ? (isLate ? 'Checked Out (Late)' : 'Checked Out')
+              : (isLate ? 'Checked In (Late)' : 'Checked In');
+          title = '${widget.participant!.studentName} • $coursePart • $actionPart';
         } else {
-          title = isLate ? 'CHECKED IN (LATE)' : 'CHECKED IN ✓';
+          title = widget.gateType == 'Time-Out'
+              ? (isLate ? 'CHECKED OUT (LATE)' : 'CHECKED OUT ✓')
+              : (isLate ? 'CHECKED IN (LATE)' : 'CHECKED IN ✓');
         }
         subtitle = widget.extraMessage ?? (isLate ? 'Recorded as Late' : 'Recorded as On-Time');
         break;
       case ScanResultType.duplicate:
-        bgColor = Colors.amber.shade800;
-        icon = Icons.warning_amber_rounded;
-        title = 'Duplicate Scan';
+        bgColor = Colors.red.shade700;
+        icon = Icons.cancel_outlined;
+        title = widget.gateType == 'Time-Out' ? 'Already Checked Out' : 'Already Checked In';
         subtitle = widget.extraMessage ?? 'Already scanned for this session.';
         break;
       case ScanResultType.windowNotOpen:
@@ -103,19 +118,19 @@ class _ScanResultOverlayState extends State<ScanResultOverlay> with SingleTicker
         subtitle = widget.extraMessage ?? 'QR ticket is locked due to unpaid fees.';
         break;
       case ScanResultType.wrongEvent:
-        bgColor = Colors.red;
+        bgColor = Colors.red.shade700;
         icon = Icons.error_outline;
-        title = 'Wrong Event!';
+        title = 'Not Eligible for this Event';
         subtitle = widget.extraMessage ?? 'This QR ticket is for a different event.';
         break;
       case ScanResultType.notRegistered:
-        bgColor = Colors.deepOrange.shade600;
+        bgColor = Colors.red.shade700;
         icon = Icons.person_off_outlined;
-        title = 'Not Registered';
-        subtitle = widget.extraMessage ?? 'Student is not registered for this event.';
+        title = 'Not Eligible for this Event';
+        subtitle = widget.extraMessage ?? 'Student is not in the eligible roster for this event.';
         break;
       case ScanResultType.invalidFormat:
-        bgColor = Colors.red;
+        bgColor = Colors.red.shade700;
         icon = Icons.qr_code_scanner;
         title = 'Invalid QR Code!';
         subtitle = widget.extraMessage ?? 'The scanned QR code is not recognized.';
@@ -180,7 +195,7 @@ class _ScanResultOverlayState extends State<ScanResultOverlay> with SingleTicker
                         backgroundColor: AppColors.background,
                         backgroundImage: widget.participant!.profilePhotoUrl != null &&
                                 widget.participant!.profilePhotoUrl!.isNotEmpty
-                            ? NetworkImage(widget.participant!.profilePhotoUrl!)
+                            ? CachedNetworkImageProvider(widget.participant!.profilePhotoUrl!)
                             : null,
                         child: widget.participant!.profilePhotoUrl == null ||
                                 widget.participant!.profilePhotoUrl!.isEmpty

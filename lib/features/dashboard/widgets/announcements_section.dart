@@ -56,11 +56,19 @@ class AnnouncementsSection extends ConsumerWidget {
               );
             }
 
-            return Column(
-              children: announcements.map((item) => Padding(
-                padding: const EdgeInsets.only(bottom: 16.0),
-                child: _buildAnnouncementCard(context, item),
-              )).toList(),
+            return SizedBox(
+              height: 280,
+              child: Scrollbar(
+                thumbVisibility: announcements.length > 1,
+                child: ListView.separated(
+                  primary: false,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: announcements.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) =>
+                      _buildAnnouncementCard(context, announcements[index]),
+                ),
+              ),
             );
           },
           loading: () => const Center(
@@ -99,10 +107,10 @@ class AnnouncementsSection extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: item.pinned ? AppColors.primary.withOpacity(0.4) : Colors.grey.shade200),
+        border: Border.all(color: item.pinned ? AppColors.primary.withValues(alpha: 0.4) : Colors.grey.shade200),
         boxShadow: item.pinned ? [
           BoxShadow(
-            color: AppColors.primary.withOpacity(0.08),
+            color: AppColors.primary.withValues(alpha: 0.08),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -167,7 +175,7 @@ class AnnouncementsSection extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary.withOpacity(0.1),
+                                  color: AppColors.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Row(

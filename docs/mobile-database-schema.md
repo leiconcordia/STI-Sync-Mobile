@@ -203,6 +203,8 @@ _firestore
 
 ### 2.3 `attendance/{attendanceId}`
 
+**History compatibility (2026-11-12):** Canonical scans live at `/events/{eventId}/attendance/{id}` and `/events/{eventId}/flagged_attendance/{id}`. Support legacy activity subcollections and root attendance/flagged_attendance/attendance_logs too. Existing scan fields include studentId (official number or UID), eventId, sessionId, gateType (time_in/time_out or entry/exit), status, scannedAt, createdAt, serverTimestamp, and localId. Web summaries use checkIn/checkOut strings and Complete/Checked In/Absent/Late statuses. Flags use flagReason/flagNote/flaggedAt. Optional display aliases eventTitle/eventName/event, sessionTitle/sessionName, schoolYear/academicYear, semester, and semesterId are retained. Missing dates remain unavailable. Grouped activity/session statuses and counts are computed in memory; no new Firestore fields are added.
+
 ```dart
 /// A single attendance check-in record for a student at an event session.
 class AttendanceModel {

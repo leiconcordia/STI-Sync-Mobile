@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:sti_sync/core/theme/app_colors.dart';
 import 'package:sti_sync/core/theme/app_text_styles.dart';
 import 'package:sti_sync/shared/providers/providers.dart';
+import 'notifications_bottom_sheet.dart';
 
 class DashboardHeader extends ConsumerWidget {
   const DashboardHeader({super.key});
@@ -59,6 +60,7 @@ class DashboardHeader extends ConsumerWidget {
 
     final String photoUrl = student?.profilePhotoUrl ?? '';
     final String initials = firstName.isNotEmpty ? firstName[0].toUpperCase() : 'S';
+    final int unreadCount = ref.watch(unreadNotificationCountProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,27 +99,30 @@ class DashboardHeader extends ConsumerWidget {
                         color: AppColors.primaryDark,
                         size: 28,
                       ),
-                      onPressed: () {},
+                      onPressed: () {
+                        NotificationsBottomSheet.show(context);
+                      },
                     ),
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Text(
-                          '3',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                    if (unreadCount > 0)
+                      Positioned(
+                        right: 8,
+                        top: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: AppColors.error,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            unreadCount > 9 ? '9+' : '$unreadCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(width: 8),

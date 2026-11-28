@@ -706,7 +706,7 @@ class EventModel {
         return <String>[];
       }(),
       expectedParticipantCount: (data['expectedParticipantCount'] ?? (data['targetAudience'] is Map ? data['targetAudience']['estimatedAttendance'] : null)) as int? ?? 0,
-      attendanceEnabled: data['attendanceEnabled'] as bool? ?? true,
+      attendanceEnabled: data['attendanceEnabled'] as bool? ?? false,
       minAttendancePercent: (data['minAttendancePercent'] as num?)?.toDouble(),
       lateThresholdMinutes: data['lateThresholdMinutes'] as int?,
       gracePeriodMinutes: data['gracePeriodMinutes'] as int?,

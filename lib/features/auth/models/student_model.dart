@@ -19,6 +19,7 @@ class StudentModel {
   final String courseName;
   final String courseCode;
   final String departmentId;     // FK → departments
+  final String departmentCode;   // Denormalized department code (e.g., 'IT', 'HM')
   final String departmentName;
   final String yearLevel;        // "1st Year".."4th Year"
   final String section;
@@ -54,6 +55,7 @@ class StudentModel {
     required this.courseName,
     required this.courseCode,
     required this.departmentId,
+    this.departmentCode = '',
     required this.departmentName,
     required this.yearLevel,
     required this.section,
@@ -242,6 +244,7 @@ class StudentModel {
     String? courseName,
     String? courseCode,
     String? departmentId,
+    String? departmentCode,
     String? departmentName,
     String? yearLevel,
     String? section,
@@ -277,6 +280,7 @@ class StudentModel {
       courseName: courseName ?? this.courseName,
       courseCode: courseCode ?? this.courseCode,
       departmentId: departmentId ?? this.departmentId,
+      departmentCode: departmentCode ?? this.departmentCode,
       departmentName: departmentName ?? this.departmentName,
       yearLevel: yearLevel ?? this.yearLevel,
       section: section ?? this.section,
@@ -347,7 +351,13 @@ class StudentModel {
       courseName: d['courseName'] as String? ?? '',
       courseCode: d['courseCode'] as String? ?? '',
       departmentId: d['departmentId'] as String? ?? '',
-      departmentName: d['departmentName'] as String? ?? '',
+      departmentCode: (d['departmentCode'] as String?) ??
+          (d['department_code'] as String?) ??
+          '',
+      departmentName: (d['departmentName'] as String?) ??
+          (d['department_name'] as String?) ??
+          (d['department'] as String?) ??
+          '',
       yearLevel: d['yearLevel'] as String? ?? '',
       section: d['section'] as String? ?? '',
       schoolYear: d['schoolYear'] as String? ?? '',
@@ -363,7 +373,9 @@ class StudentModel {
       revisionCount: (d['revisionCount'] as num?)?.toInt() ?? parsedHistory.length,
       revisionHistory: parsedHistory,
       isProfileComplete: d['isProfileComplete'] as bool? ?? true,
-      requiresPasswordChange: d['requiresPasswordChange'] as bool? ?? false,
+      requiresPasswordChange: d['requiresPasswordChange'] == true ||
+          d['requiresChangePassword'] == true || d['resetInProgress'] == true ||
+          (d['tempPass'] is String && (d['tempPass'] as String).isNotEmpty),
       defaultPassword: d['defaultPassword'] as String?,
       createdAt: d['createdAt'] is Timestamp
           ? (d['createdAt'] as Timestamp).toDate()
@@ -388,6 +400,7 @@ class StudentModel {
         'courseName': courseName,
         'courseCode': courseCode,
         'departmentId': departmentId,
+        if (departmentCode.isNotEmpty) 'departmentCode': departmentCode,
         'departmentName': departmentName,
         'yearLevel': yearLevel,
         'section': section,
@@ -437,6 +450,7 @@ class StudentModel {
       'courseName': courseName,
       'courseCode': courseCode,
       'departmentId': departmentId,
+      if (departmentCode.isNotEmpty) 'departmentCode': departmentCode,
       'departmentName': departmentName,
       'yearLevel': yearLevel,
       'section': section,

@@ -182,45 +182,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              
-              // Initial default password guide callout
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F6FA),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: navyColor.withValues(alpha: 0.15)),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.lightbulb_outline, size: 18, color: navyColor),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: RichText(
-                        text: const TextSpan(
-                          style: TextStyle(fontSize: 12, color: Colors.black87, height: 1.35),
-                          children: [
-                            TextSpan(
-                              text: 'First time login? ',
-                              style: TextStyle(fontWeight: FontWeight.bold, color: navyColor),
-                            ),
-                            TextSpan(
-                              text: 'Your default password is: Capitalized Last Name + Last 6 digits of Student No. (e.g. ',
-                            ),
-                            TextSpan(
-                              text: 'Ablen496332',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            TextSpan(text: ').'),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 28),
 
               // Log In Button
@@ -336,7 +297,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const Text(
               '• All enrolled students are provisioned by the Registrar.\n'
               '• Log in using your official 11-digit Student ID as your username.\n'
-              '• Use your initial password: Caps(LastName) + Last 6 digits of Student No.\n'
+              '• Use the initial password provided to you by the Registrar or Student Affairs Office.\n'
               '• Once logged in, you will be prompted to set your private password and complete your profile.',
               style: TextStyle(fontSize: 13, color: Colors.black87, height: 1.5),
             ),

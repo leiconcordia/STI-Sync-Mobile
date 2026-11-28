@@ -24,6 +24,9 @@ import '../../features/scanner/repositories/offline_attendance_repository.dart';
 import '../../features/scanner/viewmodels/scanner_viewmodel.dart';
 import '../../features/organizations/repositories/organization_repository.dart';
 import '../../features/organizations/models/organization_member_model.dart';
+import '../../features/organizations/models/organization_rules_model.dart';
+import '../../features/organizations/models/officer_appointment_model.dart';
+import '../../features/dashboard/models/student_notification_model.dart';
 import '../../features/payables/models/payable_model.dart';
 import '../../features/payables/repositories/payables_repository.dart';
 import '../../features/announcements/models/announcement_model.dart';
@@ -34,7 +37,8 @@ import '../../features/certificates/models/issued_certificate_model.dart';
 import '../../features/certificates/models/certificate_template_model.dart';
 import '../../features/certificates/repositories/certificate_repository.dart';
 import '../../features/certificates/viewmodels/certificate_viewmodel.dart';
-import '../../features/profile/models/student_attendance_record.dart';
+import '../../features/profile/models/student_activity_attendance.dart';
+import '../../features/profile/viewmodels/student_attendance_history_viewmodel.dart';
 import '../../features/profile/repositories/student_attendance_repository.dart';
 import '../../core/local/app_database.dart';
 
@@ -74,12 +78,19 @@ final payablesRepositoryProvider = Provider<PayablesRepository>((ref) {
 
 final studentPayablesStreamProvider = StreamProvider<List<PayableModel>>((ref) {
   final authState = ref.watch(authViewModelProvider);
+  final firebaseUid = ref.watch(authProvider).currentUser?.uid ?? '';
   final student = authState.student;
-  final uid = student?.id ?? '';
+  final docId = student?.id ?? '';
+  final authUid = (student?.authUid.trim().isNotEmpty == true)
+      ? student!.authUid
+      : firebaseUid;
   final studentId = student?.studentId ?? '';
-  if (uid.isEmpty && studentId.isEmpty) return Stream.value([]);
+  if (docId.isEmpty && authUid.isEmpty && firebaseUid.isEmpty && studentId.isEmpty) {
+    return Stream.value([]);
+  }
   return ref.watch(payablesRepositoryProvider).watchStudentPayables(
-        uid,
+        docId.isNotEmpty ? docId : firebaseUid,
+        authUid: authUid.isNotEmpty ? authUid : firebaseUid,
         officialStudentId: studentId,
       );
 });
@@ -89,9 +100,23 @@ final payablesStreamProvider = studentPayablesStreamProvider;
 
 final eventPayableFamilyProvider = StreamProvider.family<PayableModel?, String>((ref, eventId) {
   final authState = ref.watch(authViewModelProvider);
-  final uid = authState.student?.id ?? '';
-  if (uid.isEmpty || eventId.isEmpty) return Stream.value(null);
-  return ref.watch(payablesRepositoryProvider).watchEventPayable(uid, eventId);
+  final firebaseUid = ref.watch(authProvider).currentUser?.uid ?? '';
+  final student = authState.student;
+  final docId = student?.id ?? '';
+  final authUid = (student?.authUid.trim().isNotEmpty == true)
+      ? student!.authUid
+      : firebaseUid;
+  final studentId = student?.studentId ?? '';
+  if ((docId.isEmpty && authUid.isEmpty && firebaseUid.isEmpty && studentId.isEmpty) ||
+      eventId.isEmpty) {
+    return Stream.value(null);
+  }
+  return ref.watch(payablesRepositoryProvider).watchEventPayable(
+        docId.isNotEmpty ? docId : firebaseUid,
+        eventId,
+        authUid: authUid.isNotEmpty ? authUid : firebaseUid,
+        officialStudentId: studentId,
+      );
 });
 
 /// Filter selection state: 'all' | 'event_fee' | 'membership_due' | 'fine'
@@ -158,6 +183,64 @@ final myOrganizationsProvider = StreamProvider<List<OrganizationMemberModel>>((r
         uid,
         studentIdNumber: studentIdNumber,
       );
+});
+
+final pendingOfficerAppointmentsProvider =
+    StreamProvider<List<OfficerAppointmentModel>>((ref) {
+  final authState = ref.watch(authViewModelProvider);
+  final student = authState.student;
+  final liveAuthUid = ref.watch(authProvider).currentUser?.uid ?? '';
+  final effectiveUid = liveAuthUid.isNotEmpty
+      ? liveAuthUid
+      : (student?.id ?? '');
+  final studentIdNumber = student?.studentId ?? '';
+  final email = student?.email ?? '';
+  if (effectiveUid.isEmpty && studentIdNumber.isEmpty && email.isEmpty) {
+    return Stream.value([]);
+  }
+  return ref
+      .watch(organizationRepositoryProvider)
+      .watchPendingOfficerAppointments(
+        authUid: effectiveUid,
+        studentId: studentIdNumber,
+        email: email,
+      );
+});
+
+final studentFirestoreNotificationsProvider =
+    StreamProvider<List<StudentNotificationModel>>((ref) {
+  final authState = ref.watch(authViewModelProvider);
+  final student = authState.student;
+  final liveAuthUid = ref.watch(authProvider).currentUser?.uid ?? '';
+  final effectiveUid = liveAuthUid.isNotEmpty
+      ? liveAuthUid
+      : (student?.id ?? '');
+  final studentIdNumber = student?.studentId ?? '';
+  final email = student?.email ?? '';
+  if (effectiveUid.isEmpty && studentIdNumber.isEmpty && email.isEmpty) {
+    return Stream.value([]);
+  }
+  return ref.watch(organizationRepositoryProvider).watchStudentNotifications(
+        authUid: effectiveUid,
+        studentId: studentIdNumber,
+        email: email,
+      );
+});
+
+final organizationRulesProvider = StreamProvider<OrganizationRulesModel>((ref) {
+  return ref.watch(organizationRepositoryProvider).watchOrganizationRules();
+});
+
+final organizationTypesProvider =
+    StreamProvider<Map<String, OrganizationTypeModel>>((ref) {
+  return ref.watch(organizationRepositoryProvider).watchOrganizationTypes();
+});
+
+final resolvedStudentDepartmentProvider =
+    FutureProvider<ResolvedStudentDepartment>((ref) async {
+  final student = ref.watch(authViewModelProvider).student;
+  if (student == null) return const ResolvedStudentDepartment();
+  return ref.watch(organizationRepositoryProvider).resolveStudentDepartment(student);
 });
 
 /// Events feature
@@ -588,15 +671,21 @@ final studentAttendanceRepositoryProvider = Provider<StudentAttendanceRepository
   return StudentAttendanceRepository(ref.watch(firestoreProvider));
 });
 
-final myAttendanceHistoryStreamProvider = StreamProvider<List<StudentAttendanceRecord>>((ref) {
+final attendanceHistoryViewModelProvider = StateNotifierProvider.autoDispose<StudentAttendanceHistoryViewModel, AttendanceHistoryFilter>((ref) {
+  return StudentAttendanceHistoryViewModel(ref.watch(studentAttendanceRepositoryProvider));
+});
+
+final myAttendanceHistoryStreamProvider = StreamProvider.autoDispose<List<StudentActivityAttendance>>((ref) {
   final authState = ref.watch(authViewModelProvider);
   final student = authState.student;
   if (student == null) {
     return Stream.value([]);
   }
-  return ref.watch(studentAttendanceRepositoryProvider).streamStudentAttendance(
-    studentId: student.studentId,
-    authUid: student.id,
+  return ref.watch(myOrganizationsProvider).when(
+    data: (memberships) => ref.watch(attendanceHistoryViewModelProvider.notifier).watchHistory(
+      student, memberships.map((membership) => membership.organizationId).toList()),
+    loading: () => const Stream.empty(),
+    error: (error, stack) => Stream.error(error, stack),
   );
 });
 

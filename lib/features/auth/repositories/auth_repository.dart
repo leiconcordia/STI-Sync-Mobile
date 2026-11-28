@@ -5,6 +5,17 @@ import '../../../core/exceptions/app_exception.dart';
 import '../models/student_model.dart';
 import '../../semester/models/semester_model.dart';
 
+/// Registrar credentials are only valid before the profile is completed.
+/// A reset flag alone must not reactivate the original registrar password.
+bool canUseRegistrarCredentials(Map<String, dynamic> data) {
+  if (data['tempPass'] is String && (data['tempPass'] as String).isNotEmpty) return false;
+  if (data['resetInProgress'] == true) return false;
+  final complete = data['isProfileComplete'];
+  if (complete is bool) return !complete;
+  final email = (data['email'] as String?)?.trim() ?? '';
+  return email.isEmpty;
+}
+
 /// Repository for authentication and student profile reads.
 class AuthRepository {
   final FirebaseAuth _auth;
@@ -141,7 +152,7 @@ class AuthRepository {
   /// Signs in with email or student ID & password. Throws [AppException] on failure.
   Future<UserCredential> login(String emailOrStudentId, String password) async {
     final rawInput = emailOrStudentId.trim();
-    final enteredPassword = password.trim();
+    final enteredPassword = password;
 
     if (rawInput.isEmpty) {
       throw const AppException(
@@ -199,28 +210,11 @@ class AuthRepository {
           );
         }
 
-        final isProfileComplete = data['isProfileComplete'] as bool? ??
-            (fetchedEmail != null &&
-                fetchedEmail.isNotEmpty &&
-                data['defaultPassword'] == null);
-        final requiresPasswordChange =
-            data['requiresPasswordChange'] as bool? ?? false;
-        final hasDefaultPassword = data['defaultPassword'] != null &&
-            data['defaultPassword'].toString().isNotEmpty;
-        final isPasswordDefaultValid = _isDefaultOrFormulaPasswordValid(
-          data: data,
-          enteredPassword: enteredPassword,
-        );
-
-        final isFirstTimeUser = !isProfileComplete ||
-            requiresPasswordChange ||
-            hasDefaultPassword ||
-            fetchedEmail == null ||
-            fetchedEmail.isEmpty;
-
-        // If the student has not finished onboarding OR entered their default formula password
-        if (isFirstTimeUser || isPasswordDefaultValid) {
-          if (!isPasswordDefaultValid) {
+        if (canUseRegistrarCredentials(data)) {
+          if (!_isDefaultOrFormulaPasswordValid(
+            data: data,
+            enteredPassword: enteredPassword,
+          )) {
             throw const AppException(
               code: 'wrong-password',
               message:
@@ -231,6 +225,12 @@ class AuthRepository {
           return await _initiateFirstTimeOnboardingSession(studentDoc.reference);
         }
 
+        if (fetchedEmail == null || fetchedEmail.isEmpty) {
+          throw const AppException(
+            code: 'missing-login-email',
+            message: 'Your account has no login email. Please contact the SAS office.',
+          );
+        }
         email = fetchedEmail;
       } catch (e) {
         if (e is AppException) rethrow;
@@ -265,6 +265,7 @@ class AuthRepository {
             final data = studentDoc.data();
             final status = (data['status'] as String? ?? '').toUpperCase();
             if (status == 'ACTIVE' &&
+                canUseRegistrarCredentials(data) &&
                 _isDefaultOrFormulaPasswordValid(
                   data: data,
                   enteredPassword: enteredPassword,

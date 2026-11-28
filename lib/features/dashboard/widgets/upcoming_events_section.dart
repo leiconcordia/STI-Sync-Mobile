@@ -116,7 +116,7 @@ class _DashboardEventCard extends ConsumerWidget {
     final orgName = ref.watch(orgNameProvider(event.hostingOrgId));
 
     final String displayOrg = event.isCampusWide
-        ? 'STI College / SAO'
+        ? 'STI College / SAS'
         : (orgName.valueOrNull ?? 'Student Organization');
     final String displayVenue = event.customVenueName ?? venueName.valueOrNull ?? (event.venueId.isNotEmpty ? event.venueId : 'Campus Venue');
 
@@ -228,12 +228,12 @@ class _DashboardEventCard extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: event.isCampusWide
-                                ? AppColors.primary.withOpacity(0.1)
+                                ? AppColors.primary.withValues(alpha: 0.1)
                                 : Colors.indigo.shade50,
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            event.isCampusWide ? 'SAO / School' : 'Club Org',
+                            event.isCampusWide ? 'SAS / School' : 'Club Org',
                             style: AppTextStyles.labelSmall.copyWith(
                               color: event.isCampusWide ? AppColors.primary : Colors.indigo.shade800,
                               fontWeight: FontWeight.bold,

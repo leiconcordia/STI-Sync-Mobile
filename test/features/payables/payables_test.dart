@@ -141,7 +141,6 @@ void main() {
     });
 
     test('Firestore serialization and deserialization preserves all fields', () {
-      final now = DateTime.now();
       final map = {
         'studentId': 'student_abc',
         'studentName': 'Maria Santos',

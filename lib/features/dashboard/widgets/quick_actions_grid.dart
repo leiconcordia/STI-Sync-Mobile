@@ -1,22 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sti_sync/core/theme/app_colors.dart';
 import 'package:sti_sync/core/theme/app_text_styles.dart';
+import 'package:sti_sync/features/qr_ticket/widgets/universal_student_pass_modal.dart';
+import 'package:sti_sync/shared/providers/providers.dart';
 
-class QuickActionsGrid extends StatelessWidget {
+class QuickActionsGrid extends ConsumerWidget {
   const QuickActionsGrid({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         _buildActionItem(
           context,
-          icon: Icons.qr_code_scanner,
+          icon: Icons.qr_code_2_rounded,
           label: 'My QR',
           iconColor: Colors.blue,
-          onTap: () => context.go('/events'),
+          onTap: () {
+            final authState = ref.read(authViewModelProvider);
+            final student = authState.student;
+            if (student != null) {
+              UniversalStudentPassModal.show(context, student);
+            } else {
+              context.go('/events');
+            }
+          },
         ),
         _buildActionItem(
           context,
@@ -87,4 +98,3 @@ class QuickActionsGrid extends StatelessWidget {
     );
   }
 }
-

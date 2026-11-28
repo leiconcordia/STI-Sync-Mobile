@@ -39,6 +39,7 @@ Parse the prompt and extract:
 | Scanner, QR Scanning, Sync, Offline Logs | `docs/features/scanner-offline-system.md` |
 | Student QR Ticket & Lock State | `docs/features/qr-ticket-system.md` |
 | Events, Eligibility, Session Schedule | `docs/features/events-eligibility-system.md` |
+| Personal Attendance History in Settings | `docs/features/student-attendance-history.md` |
 | Payables, Financial Gate Control | `docs/features/payables-system.md` |
 | Certificates & Credentials | `docs/features/certificates-system.md` |
 | **New Feature Domain** | **Create `docs/features/<feature-name>.md` first & register here** |

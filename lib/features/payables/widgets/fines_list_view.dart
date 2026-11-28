@@ -45,7 +45,7 @@ class FinesListView extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Great job! You have zero organization or SAO administrative fines.',
+                  'Great job! You have zero organization or SAS administrative fines.',
                   style: AppTextStyles.labelSmall.copyWith(color: Colors.grey),
                   textAlign: TextAlign.center,
                 ),
@@ -155,7 +155,7 @@ class FinesListView extends ConsumerWidget {
     if (fine.organizationName?.isNotEmpty == true) {
       orgName = fine.organizationName!;
     } else if (isCampus) {
-      orgName = 'SAO Violation';
+      orgName = 'SAS Violation';
     } else if (fine.organizationId?.isNotEmpty == true) {
       final matching = myOrgs.where((o) => o.organizationId == fine.organizationId).firstOrNull;
       if (matching != null && matching.organizationName.toString().isNotEmpty) {

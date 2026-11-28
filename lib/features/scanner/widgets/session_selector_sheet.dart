@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sti_sync/core/theme/app_colors.dart';
 import 'package:sti_sync/core/theme/app_text_styles.dart';
+import 'package:sti_sync/shared/providers/providers.dart';
+import '../../events/models/event_model.dart';
 import '../models/scanner_assignment_model.dart';
 import '../utils/session_timing_evaluator.dart';
 import '../../../core/utils/date_formatter.dart';
 
-class SessionSelectorSheet extends StatefulWidget {
+class SessionSelectorSheet extends ConsumerStatefulWidget {
   final ScannerAssignmentModel assignment;
   final Function(String sessionId, String gateType) onStartScanning;
 
@@ -16,10 +19,11 @@ class SessionSelectorSheet extends StatefulWidget {
   });
 
   @override
-  State<SessionSelectorSheet> createState() => _SessionSelectorSheetState();
+  ConsumerState<SessionSelectorSheet> createState() =>
+      _SessionSelectorSheetState();
 }
 
-class _SessionSelectorSheetState extends State<SessionSelectorSheet> {
+class _SessionSelectorSheetState extends ConsumerState<SessionSelectorSheet> {
   String? _selectedSessionId;
   String? _selectedGateType;
 
@@ -30,6 +34,75 @@ class _SessionSelectorSheetState extends State<SessionSelectorSheet> {
     if (widget.assignment.sessions.length == 1) {
       _selectedSessionId = widget.assignment.sessions.first['id'] as String?;
     }
+  }
+
+  /// Merges local scanner session data with live [EventSessionModel] data
+  /// when available so Attendance Guide rules stay up to date.
+  List<Map<String, dynamic>> _resolveEffectiveSessions(EventModel? liveEvent) {
+    final liveById = <String, EventSessionModel>{};
+    if (liveEvent != null) {
+      for (final ls in liveEvent.sessions) {
+        if (ls.id.isNotEmpty) {
+          liveById[ls.id] = ls;
+        }
+      }
+    }
+
+    if (widget.assignment.sessions.isNotEmpty) {
+      return widget.assignment.sessions.map((raw) {
+        final merged = Map<String, dynamic>.from(raw);
+        final id = (merged['id'] as String? ?? '').trim();
+        final live = liveById[id];
+        if (live != null) {
+          if (live.title.trim().isNotEmpty) merged['title'] = live.title;
+          if (live.date.trim().isNotEmpty) merged['date'] = live.date;
+          if (live.startTime.trim().isNotEmpty) {
+            merged['startTime'] = live.startTime;
+          }
+          if (live.endTime.trim().isNotEmpty) merged['endTime'] = live.endTime;
+          if (live.timeInOpen.trim().isNotEmpty) {
+            merged['timeInOpen'] = live.timeInOpen;
+          }
+          if (live.timeInClose.trim().isNotEmpty) {
+            merged['timeInClose'] = live.timeInClose;
+          }
+          merged['isLateEnabled'] = live.isLateEnabled;
+          if (live.markLateAfter != null && live.markLateAfter!.isNotEmpty) {
+            merged['markLateAfter'] = live.markLateAfter;
+          }
+          merged['hasTimeOut'] = live.hasTimeOut;
+          if (live.timeOutOpen != null) merged['timeOutOpen'] = live.timeOutOpen;
+          if (live.timeOutClose != null) {
+            merged['timeOutClose'] = live.timeOutClose;
+          }
+        }
+        return merged;
+      }).toList();
+    }
+
+    if (liveEvent != null && liveEvent.sessions.isNotEmpty) {
+      final rawAssigned = widget.assignment.permissions['assignedSessionIds'];
+      final assignedIds = rawAssigned is List
+          ? rawAssigned.map((e) => e.toString()).where((e) => e.isNotEmpty).toSet()
+          : <String>{};
+      final source = assignedIds.isNotEmpty
+          ? liveEvent.sessions.where((s) => assignedIds.contains(s.id))
+          : liveEvent.sessions;
+      return source.map((s) => s.toMap()).toList();
+    }
+
+    return const [];
+  }
+
+  String _pickTimeRange(String startRaw, String endRaw) {
+    final start = startRaw.trim();
+    final end = endRaw.trim();
+    final fStart = start.isNotEmpty ? formatAppTime(start, fallback: start) : '';
+    final fEnd = end.isNotEmpty ? formatAppTime(end, fallback: end) : '';
+    if (fStart.isNotEmpty && fEnd.isNotEmpty) return '$fStart – $fEnd';
+    if (fStart.isNotEmpty) return fStart;
+    if (fEnd.isNotEmpty) return fEnd;
+    return 'TBA';
   }
 
   void _showLockoutReason(String reason) {
@@ -55,16 +128,27 @@ class _SessionSelectorSheetState extends State<SessionSelectorSheet> {
     final permissions = widget.assignment.permissions;
     final hasCheckInPermission = permissions['canCheckIn'] == true;
     final hasCheckOutPermission = permissions['canCheckOut'] == true;
+    final liveEvent =
+        ref.watch(eventDetailProvider(widget.assignment.eventId)).valueOrNull;
+    final effectiveSessions = _resolveEffectiveSessions(liveEvent);
+    final effectiveGrace =
+        liveEvent?.gracePeriodMinutes ?? widget.assignment.gracePeriodMinutes;
+    final effectiveLateThreshold = liveEvent?.lateThresholdMinutes ??
+        widget.assignment.lateThresholdMinutes;
+
+    if (_selectedSessionId == null && effectiveSessions.length == 1) {
+      _selectedSessionId = effectiveSessions.first['id'] as String?;
+    }
 
     // Retrieve currently selected session map
     Map<String, dynamic> selectedSession = {};
     if (_selectedSessionId != null) {
-      selectedSession = widget.assignment.sessions.firstWhere(
+      selectedSession = effectiveSessions.firstWhere(
         (s) => s['id'] == _selectedSessionId,
         orElse: () => {},
       );
-    } else if (widget.assignment.sessions.isNotEmpty) {
-      selectedSession = widget.assignment.sessions.first;
+    } else if (effectiveSessions.isNotEmpty) {
+      selectedSession = effectiveSessions.first;
     }
 
     final bool sessionHasTimeOut = selectedSession['hasTimeOut'] == true;
@@ -72,13 +156,13 @@ class _SessionSelectorSheetState extends State<SessionSelectorSheet> {
     // Timing evaluations
     final timeInTiming = SessionTimingEvaluator.evaluateTimeIn(
       selectedSession,
-      fallbackGrace: widget.assignment.gracePeriodMinutes,
-      fallbackLateThreshold: widget.assignment.lateThresholdMinutes,
+      fallbackGrace: effectiveGrace,
+      fallbackLateThreshold: effectiveLateThreshold,
     );
 
     final timeOutTiming = SessionTimingEvaluator.evaluateTimeOut(
       selectedSession,
-      fallbackLateThreshold: widget.assignment.lateThresholdMinutes,
+      fallbackLateThreshold: effectiveLateThreshold,
     );
 
     // Gate availability conditions
@@ -155,114 +239,277 @@ class _SessionSelectorSheetState extends State<SessionSelectorSheet> {
 
     final activeGateType = _selectedGateType;
 
+    final maxSheetHeight = MediaQuery.of(context).size.height * 0.88;
+
     return Container(
-      padding: const EdgeInsets.all(24),
+      constraints: BoxConstraints(maxHeight: maxSheetHeight),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Configure Scanner',
-                style: AppTextStyles.h2.copyWith(color: AppColors.primaryDark, fontSize: 20),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Select Session',
-            style: AppTextStyles.bodyMedium.copyWith(color: Colors.grey.shade600),
-          ),
-          const SizedBox(height: 8),
-          if (widget.assignment.sessions.isEmpty)
-            Text('No sessions available', style: TextStyle(color: Colors.grey.shade500))
-          else
-            ...widget.assignment.sessions.asMap().entries.map((entry) {
-              final index = entry.key;
-              final session = entry.value;
-              final id = session['id'] as String?;
-              final rawTitle = (session['title'] ??
-                      session['sessionTitle'] ??
-                      session['name'] ??
-                      session['sessionName'] ??
-                      session['label']) as String?;
-              final name = (rawTitle != null && rawTitle.trim().isNotEmpty)
-                  ? rawTitle.trim()
-                  : 'Session ${index + 1}';
-              final date = session['date'] as String? ?? '';
-              final startTime = session['startTime'] as String? ?? '';
-              final endTime = session['endTime'] as String? ?? '';
-              final formattedDate = formatAppDate(date, fallback: date);
-              final formattedStart = formatAppTime(startTime, fallback: startTime);
-              final formattedEnd = formatAppTime(endTime, fallback: endTime);
-              final timeDisplay = (formattedStart.isNotEmpty && formattedEnd.isNotEmpty)
-                  ? '$formattedStart - $formattedEnd'
-                  : (formattedStart.isNotEmpty ? formattedStart : formattedEnd);
-              final isSelected = _selectedSessionId == id;
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      _selectedSessionId = id;
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: isSelected ? AppColors.secondary : Colors.grey.shade300,
-                        width: isSelected ? 2 : 1,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                      color: isSelected ? AppColors.secondary.withValues(alpha: 0.1) : Colors.transparent,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                          color: isSelected ? AppColors.secondary : Colors.grey.shade400,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                name,
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primaryDark,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                timeDisplay.isNotEmpty
-                                    ? '$formattedDate • $timeDisplay'
-                                    : formattedDate,
-                                style: AppTextStyles.labelSmall.copyWith(color: Colors.grey.shade600),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Configure Scanner',
+                    style: AppTextStyles.h2.copyWith(color: AppColors.primaryDark, fontSize: 20),
                   ),
-                ),
-              );
-            }),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Select Session',
+                style: AppTextStyles.bodyMedium.copyWith(color: Colors.grey.shade600),
+              ),
+              const SizedBox(height: 8),
+              if (effectiveSessions.isEmpty)
+                Text('No sessions available', style: TextStyle(color: Colors.grey.shade500))
+              else
+                ...effectiveSessions.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final session = entry.value;
+                  final id = session['id'] as String?;
+                  final rawTitle = (session['title'] ??
+                          session['sessionTitle'] ??
+                          session['name'] ??
+                          session['sessionName'] ??
+                          session['label']) as String?;
+                  final name = (rawTitle != null && rawTitle.trim().isNotEmpty)
+                      ? rawTitle.trim()
+                      : 'Session ${index + 1}';
+                  final date = session['date'] as String? ?? '';
+                  final startTime = (session['startTime'] as String? ?? '').trim();
+                  final endTime = (session['endTime'] as String? ?? '').trim();
+                  final timeInOpen = (session['timeInOpen'] as String? ?? '').trim();
+                  final timeInClose = (session['timeInClose'] as String? ?? '').trim();
+                  final hasTimeOut = session['hasTimeOut'] == true;
+                  final timeOutOpen = (session['timeOutOpen'] as String? ?? '').trim();
+                  final timeOutClose = (session['timeOutClose'] as String? ?? '').trim();
+                  final isLateEnabled = session['isLateEnabled'] == true;
+                  final markLateAfter = (session['markLateAfter'] as String? ?? '').trim();
+
+                  // Prefer the actual configured Time-In/Time-Out scan bounds over raw defaults.
+                  final windowStart = timeInOpen.isNotEmpty ? timeInOpen : startTime;
+                  final windowEnd = (hasTimeOut && timeOutClose.isNotEmpty)
+                      ? timeOutClose
+                      : (timeInClose.isNotEmpty ? timeInClose : endTime);
+
+                  final formattedDate = formatAppDate(date, fallback: date);
+                  final timeDisplay = _pickTimeRange(windowStart, windowEnd);
+                  final timeInDisplay = _pickTimeRange(
+                    timeInOpen.isNotEmpty ? timeInOpen : startTime,
+                    timeInClose.isNotEmpty ? timeInClose : endTime,
+                  );
+                  final timeOutDisplay = hasTimeOut
+                      ? _pickTimeRange(timeOutOpen, timeOutClose)
+                      : 'Not required (Check-In only)';
+
+                  String lateRuleText;
+                  if (isLateEnabled && markLateAfter.isNotEmpty) {
+                    lateRuleText =
+                        'After ${formatAppTime(markLateAfter, fallback: markLateAfter)}';
+                  } else if (effectiveGrace != null && effectiveGrace > 0) {
+                    lateRuleText = '$effectiveGrace min grace after start';
+                  } else if (isLateEnabled) {
+                    lateRuleText = 'Enabled';
+                  } else {
+                    lateRuleText = 'On-time while Time-In is open';
+                  }
+
+                  final sTimeInEval = SessionTimingEvaluator.evaluateTimeIn(
+                    session,
+                    fallbackGrace: effectiveGrace,
+                    fallbackLateThreshold: effectiveLateThreshold,
+                  );
+                  final sTimeOutEval = hasTimeOut
+                      ? SessionTimingEvaluator.evaluateTimeOut(
+                          session,
+                          fallbackLateThreshold: effectiveLateThreshold,
+                        )
+                      : null;
+
+                  final String statusBadgeText;
+                  final Color statusBadgeColor;
+                  if (sTimeInEval.isOpen) {
+                    statusBadgeText = sTimeInEval.attendanceStatus == 'Late'
+                        ? 'Time-In (Late)'
+                        : 'Time-In Open';
+                    statusBadgeColor = sTimeInEval.attendanceStatus == 'Late'
+                        ? Colors.orange.shade800
+                        : AppColors.success;
+                  } else if (sTimeOutEval != null && sTimeOutEval.isOpen) {
+                    statusBadgeText = 'Time-Out Open';
+                    statusBadgeColor = AppColors.primary;
+                  } else if (sTimeInEval.isNotStarted ||
+                      (sTimeOutEval != null && sTimeOutEval.isNotStarted)) {
+                    statusBadgeText = 'Upcoming';
+                    statusBadgeColor = Colors.amber.shade800;
+                  } else {
+                    statusBadgeText = 'Closed';
+                    statusBadgeColor = Colors.grey.shade600;
+                  }
+
+                  final isSelected = _selectedSessionId == id;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10.0),
+                    child: InkWell(
+                      onTap: () {
+                        setState(() {
+                          _selectedSessionId = id;
+                        });
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: isSelected ? AppColors.secondary : Colors.grey.shade300,
+                            width: isSelected ? 2 : 1,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          color: isSelected
+                              ? AppColors.secondary.withValues(alpha: 0.08)
+                              : Colors.white,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    isSelected
+                                        ? Icons.radio_button_checked
+                                        : Icons.radio_button_unchecked,
+                                    color: isSelected
+                                        ? AppColors.secondary
+                                        : Colors.grey.shade400,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              name,
+                                              style: AppTextStyles.bodyMedium.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.primaryDark,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 3,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: statusBadgeColor.withValues(alpha: 0.12),
+                                              borderRadius: BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              statusBadgeText,
+                                              style: AppTextStyles.labelSmall.copyWith(
+                                                color: statusBadgeColor,
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '$formattedDate • $timeDisplay',
+                                        style: AppTextStyles.labelSmall.copyWith(
+                                          color: Colors.grey.shade700,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.white
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.schedule_rounded,
+                                        size: 13,
+                                        color: AppColors.primary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Attendance Guide',
+                                        style: AppTextStyles.labelSmall.copyWith(
+                                          color: AppColors.primaryDark,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  _GuideDetailRow(
+                                    label: 'Time-In',
+                                    value: timeInDisplay,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  _GuideDetailRow(
+                                    label: 'Marked Late',
+                                    value: lateRuleText,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  _GuideDetailRow(
+                                    label: 'Time-Out',
+                                    value: timeOutDisplay,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
 
           const SizedBox(height: 20),
           Text(
@@ -324,6 +571,47 @@ class _SessionSelectorSheetState extends State<SessionSelectorSheet> {
           const SizedBox(height: 12),
         ],
       ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideDetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _GuideDetailRow({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 88,
+          child: Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: Colors.grey.shade600,
+              fontSize: 11,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.primaryDark,
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

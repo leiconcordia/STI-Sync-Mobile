@@ -6,6 +6,7 @@ import 'package:sti_sync/core/theme/app_colors.dart';
 import 'package:sti_sync/core/theme/app_text_styles.dart';
 import 'package:sti_sync/shared/providers/providers.dart';
 import '../models/event_model.dart';
+import 'attendance_guide_bottom_sheet.dart';
 
 class FeaturedEventCard extends ConsumerWidget {
   final EventModel event;
@@ -18,6 +19,12 @@ class FeaturedEventCard extends ConsumerWidget {
 
     final venueName = ref.watch(venueNameProvider(event.venueId));
     final orgName = ref.watch(orgNameProvider(event.hostingOrgId));
+    final student = ref.watch(authViewModelProvider).student;
+    final myOrgs = ref.watch(myOrganizationsProvider).valueOrNull ?? [];
+    final studentOrgIds = myOrgs.map((m) => m.organizationId).toList();
+    final bool isParticipantNeedingAttendance =
+        event.requiresAttendance &&
+        event.isStudentEligible(student, studentOrgIds: studentOrgIds);
 
     final hasBanner = event.bannerImageUrl != null && event.bannerImageUrl!.trim().isNotEmpty;
 
@@ -77,7 +84,7 @@ class FeaturedEventCard extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
-                          'FEATURED EVENT',
+                          'FEATURED ACTIVITY',
                           style: AppTextStyles.labelSmall.copyWith(
                             color: AppColors.secondary,
                             fontWeight: FontWeight.bold,
@@ -191,7 +198,7 @@ class FeaturedEventCard extends ConsumerWidget {
                       const SizedBox(width: 6),
                       Text(
                         event.isCampusWide
-                            ? 'STI College / SAO'
+                            ? 'STI College / SAS'
                             : (orgName.valueOrNull ?? 'Student Organization'),
                         style: AppTextStyles.labelSmall.copyWith(
                           color: Colors.white,
@@ -201,24 +208,24 @@ class FeaturedEventCard extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: event.isCampusWide
-                        ? AppColors.secondary.withValues(alpha: 0.25)
-                        : Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    event.isCampusWide ? 'Campus-Wide' : 'Club Event',
-                    style: AppTextStyles.labelSmall.copyWith(
-                      color: event.isCampusWide ? AppColors.secondary : Colors.white70,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                if (!event.isCampusWide) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Club Activity',
+                      style: AppTextStyles.labelSmall.copyWith(
+                        color: Colors.white70,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 18),
@@ -227,37 +234,37 @@ class FeaturedEventCard extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                if (event.requiresAttendance) ...[
-                  GestureDetector(
-                    onTap: () {
-                      context.pushNamed('eventDetail', pathParameters: {'eventId': event.id});
-                    },
-                    child: Row(
-                      children: [
-                        Text(
-                          'View Details',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
+                GestureDetector(
+                  onTap: () {
+                    context.pushNamed('eventDetail', pathParameters: {'eventId': event.id});
+                  },
+                  child: Row(
+                    children: [
+                      Text(
+                        'View Details',
+                        style: AppTextStyles.bodyMedium.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.white),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.white),
+                    ],
                   ),
+                ),
+                if (isParticipantNeedingAttendance)
                   GestureDetector(
                     onTap: () {
-                      context.pushNamed('qrTicket', pathParameters: {'eventId': event.id});
+                      AttendanceGuideBottomSheet.show(context, event);
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
                         color: AppColors.secondary,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        'View Ticket',
+                        'View Attendance Guide',
                         style: AppTextStyles.labelSmall.copyWith(
                           color: AppColors.primaryDark,
                           fontWeight: FontWeight.bold,
@@ -265,46 +272,6 @@ class FeaturedEventCard extends ConsumerWidget {
                       ),
                     ),
                   ),
-                ] else ...[
-                  Row(
-                    children: [
-                      const Icon(Icons.info_outline_rounded, size: 14, color: Colors.white70),
-                      const SizedBox(width: 4),
-                      Text(
-                        'No Attendance Required',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      context.pushNamed('eventDetail', pathParameters: {'eventId': event.id});
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            'View Details',
-                            style: AppTextStyles.labelSmall.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(Icons.arrow_forward_rounded, size: 14, color: Colors.white),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
                   ],

@@ -107,7 +107,7 @@ class HistoryListView extends ConsumerWidget {
     if (item.organizationName?.isNotEmpty == true) {
       orgName = item.organizationName!;
     } else if (isCampus) {
-      orgName = 'SAO Campus';
+      orgName = 'SAS';
     } else if (item.organizationId?.isNotEmpty == true) {
       final matching = myOrgs.where((o) => o.organizationId == item.organizationId).firstOrNull;
       if (matching != null && matching.organizationName.toString().isNotEmpty) {

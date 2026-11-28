@@ -19,7 +19,7 @@ class EventFilterChips extends ConsumerWidget {
           _buildChip(
             context: context,
             ref: ref,
-            label: 'All Events',
+            label: 'All Activities',
             category: EventFilterCategory.all,
             isSelected: selectedFilter == EventFilterCategory.all,
             icon: Icons.grid_view_rounded,
@@ -28,7 +28,7 @@ class EventFilterChips extends ConsumerWidget {
           _buildChip(
             context: context,
             ref: ref,
-            label: 'School / SAO',
+            label: 'School / SAS',
             category: EventFilterCategory.schoolSao,
             isSelected: selectedFilter == EventFilterCategory.schoolSao,
             icon: Icons.school_rounded,
